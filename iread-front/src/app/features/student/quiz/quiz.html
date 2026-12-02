@@ -1,13 +1,12 @@
 <section class="flex-1 bg-surface px-4 py-8 md:px-8">
   @if (!completed()) {
-    <div class="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[1fr_minmax(0,1fr)_250px]">
-      <!-- Lienzo -->
+    <div
+      class="mx-auto grid max-w-7xl gap-6"
+      [class]="hasVocabulary() ? 'lg:grid-cols-[1fr_minmax(0,1fr)_250px]' : 'lg:grid-cols-2'"
+    >
+      <!-- Imagen o video de esta parte de la historia -->
       <div class="flex items-start justify-center">
-        <img
-          [src]="question().canvas"
-          alt="Lienzo de la pregunta"
-          class="w-full rounded-xl bg-white object-contain"
-        />
+        <app-media-view class="w-full" [media]="question().media" />
       </div>
 
       <!-- Pregunta -->
@@ -67,32 +66,34 @@
       </div>
 
       <!-- Ayudas de vocabulario -->
-      <aside class="flex flex-col gap-3">
-        @for (entry of question().vocabulary; track $index; let i = $index) {
-          <div class="border border-[#969696] bg-[#e8e8e8] p-2">
-            @if (openHelp() === i) {
-              <button
-                type="button"
-                class="w-full cursor-pointer rounded bg-[#ee7102] p-2.5 text-white"
-                (click)="toggleHelp(i)"
-              >
-                {{ entry.word || 'No se registró' }}
-              </button>
-              <p class="mt-2 bg-[#f1eeee] p-2 text-left">
-                Significado: {{ entry.meaning || 'No se registró' }}
-              </p>
-            } @else {
-              <button
-                type="button"
-                class="w-full cursor-pointer rounded bg-gray-500 p-2.5 text-white hover:bg-gray-600"
-                (click)="toggleHelp(i)"
-              >
-                Ayuda {{ i + 1 }}
-              </button>
-            }
-          </div>
-        }
-      </aside>
+      @if (hasVocabulary()) {
+        <aside class="flex flex-col gap-3">
+          @for (entry of question().vocabulary; track $index; let i = $index) {
+            <div class="border border-[#969696] bg-[#e8e8e8] p-2">
+              @if (openHelp() === i) {
+                <button
+                  type="button"
+                  class="w-full cursor-pointer rounded bg-[#ee7102] p-2.5 text-white"
+                  (click)="toggleHelp(i)"
+                >
+                  {{ entry.word || 'No se registró' }}
+                </button>
+                <p class="mt-2 bg-[#f1eeee] p-2 text-left">
+                  Significado: {{ entry.meaning || 'No se registró' }}
+                </p>
+              } @else {
+                <button
+                  type="button"
+                  class="w-full cursor-pointer rounded bg-gray-500 p-2.5 text-white hover:bg-gray-600"
+                  (click)="toggleHelp(i)"
+                >
+                  Ayuda {{ i + 1 }}
+                </button>
+              }
+            </div>
+          }
+        </aside>
+      }
     </div>
   } @else {
     <!-- Resultado final -->
