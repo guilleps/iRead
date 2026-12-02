@@ -1,0 +1,38 @@
+<app-page tone="light">
+  <h1 class="page-title mt-8 mb-8">La historia ha Finalizado</h1>
+  <h3 class="mb-8 text-2xl">Título: {{ story().title }}</h3>
+
+  <div class="mb-8 flex flex-wrap items-baseline justify-center gap-3">
+    <h2 class="page-title">Resultados:</h2>
+    <span class="text-3xl">{{ students.length }} Estudiantes</span>
+  </div>
+
+  <div class="mb-12 w-full max-w-5xl overflow-x-auto">
+    <table class="w-full text-left">
+      <thead class="border-y border-gray-500 text-gray-500">
+        <tr>
+          <th scope="col" class="p-3 font-semibold">Nombre del estudiante</th>
+          <th scope="col" class="p-3 font-semibold">Puntaje</th>
+          <th scope="col" class="p-3 font-semibold">Palabras consultadas</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (student of students; track student.name) {
+          <tr class="border-b border-gray-500 align-top">
+            <td class="p-3">{{ student.name }}</td>
+            <td class="p-3">{{ student.score }}/20</td>
+            <td class="p-3">
+              @for (consult of student.consultedWords; track consult.word) {
+                <div>Palabra: {{ consult.word }}, Consultas: {{ consult.count }}</div>
+              } @empty {
+                <span class="text-gray-500">No realizó consultas</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <a [routerLink]="urls.teacher.stories" class="btn btn-orange">Volver a mis historias</a>
+</app-page>

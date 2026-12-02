@@ -1,0 +1,27 @@
+<footer class="bg-black py-8 text-white">
+  <div
+    class="mx-auto grid max-w-6xl grid-cols-1 items-center gap-6 px-6 text-center md:grid-cols-3"
+  >
+    <!-- Políticas -->
+    <a href="#" class="text-xl font-bold hover:underline">Términos y Condiciones</a>
+
+    <!-- Logo -->
+    <div class="flex flex-col items-center">
+      <img src="assets/logos/logo-iread-white.webp" alt="iRead" class="mb-2 w-40" />
+      <p class="text-base">Learn Play Tech &#64;2026</p>
+    </div>
+
+    <!-- Redes sociales -->
+    <div class="flex justify-center gap-4">
+      @for (social of socials; track social.name) {
+        <a [href]="social.href" target="_blank" rel="noopener" [attr.aria-label]="social.name">
+          <img
+            [src]="social.icon"
+            [alt]="social.name"
+            class="size-9 transition hover:scale-105 hover:opacity-80"
+          />
+        </a>
+      }
+    </div>
+  </div>
+</footer>
