@@ -1,0 +1,45 @@
+<section class="flex-1 bg-surface-light px-4 py-12 md:px-10">
+  <div class="mx-auto max-w-6xl">
+    <div class="mb-10 flex flex-wrap items-center justify-between gap-4">
+      <h1 class="page-title">Mis historias creadas</h1>
+      <label class="flex items-center gap-2 font-bold">
+        <span class="sr-only">Ordenar historias</span>
+        <select class="input-box w-auto cursor-pointer" (change)="onSortChange($event)">
+          <option value="none">Filtro...</option>
+          <option value="alpha">Alfabéticamente</option>
+          <option value="recent">Más recientes</option>
+        </select>
+      </label>
+    </div>
+
+    @if (sortedStories().length === 0) {
+      <div class="flex h-[40vh] items-center justify-center">
+        <h3 class="text-3xl">Aún no hay historias creadas..</h3>
+      </div>
+    } @else {
+      <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
+        @for (story of sortedStories(); track story.id) {
+          <article
+            class="rounded-[30px] border border-[#ccc] bg-surface p-2.5 text-center shadow-[0_2px_5px_rgba(0,0,0,0.1)]"
+          >
+            <img
+              [src]="story.imgPreview"
+              alt="Vista previa de la historia"
+              class="mb-1 h-50 w-full rounded-t-[30px] object-cover"
+            />
+            <div class="mt-3 space-y-3 pb-2">
+              <h2 class="text-2xl">{{ story.title }}</h2>
+              <p class="text-lg">Creado el {{ story.dateCreation | date: 'dd/MM/yyyy' }}</p>
+              <a
+                [routerLink]="urls.teacher.session(story.id)"
+                class="btn btn-orange px-10 py-1.5 text-lg"
+              >
+                Iniciar
+              </a>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</section>

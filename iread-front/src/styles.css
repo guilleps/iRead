@@ -1,0 +1,94 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+ * Tokens de marca iRead (generan utilidades: bg-brand-blue, text-brand-orange, ...)
+ * ------------------------------------------------------------------ */
+@theme {
+  --font-sans: 'League Spartan', Roboto, Arial, sans-serif;
+
+  --color-brand-blue: #0049ac;
+  --color-brand-orange: #fd7900;
+  --color-brand-orange-dark: #e56d00;
+  --color-brand-green: #c9e167;
+  --color-brand-green-soft: #d9e5a9;
+  --color-brand-pink: #e870a6;
+  --color-brand-sky: #91d2ee;
+  --color-brand-yellow: #fdb95c;
+  --color-surface: #eaeaea;
+  --color-surface-light: #f2f2f2;
+}
+
+/* ------------------------------------------------------------------
+ * Componentes visuales reutilizables
+ * ------------------------------------------------------------------ */
+@layer components {
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center rounded-full px-10 py-4 text-xl font-semibold transition disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-orange {
+    @apply bg-brand-orange text-white hover:bg-brand-orange-dark;
+  }
+
+  .btn-black {
+    @apply bg-black text-white hover:bg-neutral-800;
+  }
+
+  .btn-gray {
+    @apply bg-gray-500 text-white hover:bg-gray-600;
+  }
+
+  .btn-sm {
+    @apply rounded-md px-5 py-2 text-base;
+  }
+
+  .page-title {
+    @apply text-4xl font-bold text-brand-blue md:text-5xl;
+  }
+
+  /* Título grande de bienvenida */
+  .page-title-hero {
+    @apply text-4xl font-extrabold text-brand-blue md:text-[55px];
+  }
+
+  /* Input grande centrado (código de acceso / nombre del estudiante) */
+  .input-hero {
+    @apply w-full rounded-full border-2 border-gray-200 bg-gray-50 p-4 text-center text-2xl outline-none transition placeholder:text-xl focus:border-brand-orange focus:bg-white md:text-3xl;
+  }
+
+  /* Botón principal de ancho completo dentro de una tarjeta */
+  .btn-block {
+    @apply w-full py-4 shadow-md hover:-translate-y-0.5 hover:shadow-lg;
+  }
+
+  /* Botón secundario de contorno negro (se rellena al pasar el mouse) */
+  .btn-outline {
+    @apply border-2 border-black py-3.5 text-black hover:-translate-y-0.5 hover:bg-black hover:text-white;
+  }
+
+  /* Texto centrado entre dos líneas (ej. "o si ya tienes una") */
+  .divider-text {
+    @apply flex items-center gap-4 text-base text-gray-500 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200 md:text-lg;
+  }
+
+  /* Panel verde que agrupa los campos de un formulario */
+  .form-card {
+    @apply w-full max-w-[600px] space-y-5 rounded-3xl bg-brand-green-soft p-6 text-left sm:p-8;
+  }
+
+  .form-label {
+    @apply block text-base font-semibold text-gray-800;
+  }
+
+  .input-pill {
+    @apply mt-1.5 w-full rounded-full border-2 border-gray-200 bg-gray-50 px-5 py-3 text-base font-normal outline-none transition placeholder:text-gray-400 focus:border-gray-900 focus:bg-white;
+  }
+
+  .input-pill.ng-touched.ng-invalid {
+    @apply border-red-400;
+  }
+
+  .input-box {
+    @apply w-full rounded-md border border-gray-300 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-brand-orange;
+  }
+}
