@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { RedirectCommand, ResolveFn, Router } from '@angular/router';
 import { PATHS, URLS } from '../../../core/routing/app-paths';
-import { findStoryMock } from '../../../shared/mocks/data.mock';
+import { StoriesStore } from '../../../shared/data/stories.store';
 import { Story } from '../../../shared/models/story.model';
 
 /**
@@ -11,7 +11,7 @@ import { Story } from '../../../shared/models/story.model';
  * TODO: obtenerla del backend (StoriesService).
  */
 export const storyResolver: ResolveFn<Story> = (route) => {
-  const story = findStoryMock(route.paramMap.get(PATHS.teacher.storyId) ?? '');
+  const story = inject(StoriesStore).find(route.paramMap.get(PATHS.teacher.storyId) ?? '');
   if (story) return story;
 
   const router = inject(Router);

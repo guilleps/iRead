@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { URLS } from '../../../core/routing/app-paths';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { TeacherAccount } from '../../../core/auth/teacher-account';
 import { CardPage } from '../../../shared/components/card-page/card-page';
 import { FormField } from '../../../shared/components/form-field/form-field';
 
@@ -41,6 +42,7 @@ export class Login {
   protected readonly urls = URLS;
 
   private readonly router = inject(Router);
+  private readonly account = inject(TeacherAccount);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.email]],
@@ -53,6 +55,7 @@ export class Login {
       return;
     }
     // TODO: autenticar contra el backend (AuthService) y guardar el token.
+    this.account.signIn(this.form.controls.email.value);
     this.router.navigateByUrl(URLS.teacher.dashboard);
   }
 }

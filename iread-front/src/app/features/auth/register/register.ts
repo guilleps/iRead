@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { URLS } from '../../../core/routing/app-paths';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { TeacherAccount } from '../../../core/auth/teacher-account';
 import { CardPage } from '../../../shared/components/card-page/card-page';
 import { Dialog } from '../../../shared/components/dialog/dialog';
 import { FormField } from '../../../shared/components/form-field/form-field';
@@ -16,6 +17,7 @@ export class Register {
   protected readonly urls = URLS;
 
   private readonly router = inject(Router);
+  private readonly account = inject(TeacherAccount);
 
   protected readonly successOpen = signal(false);
 
@@ -33,6 +35,8 @@ export class Register {
       return;
     }
     // TODO: registrar al docente en el backend (AuthService).
+    const { name, surname, email } = this.form.getRawValue();
+    this.account.register({ name, surname, email });
     this.successOpen.set(true);
   }
 
