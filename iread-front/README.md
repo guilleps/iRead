@@ -12,6 +12,20 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
+### Media server (images and video clips)
+
+Story images and video clips are uploaded to a small local media server that stores them in
+`storage/media/` (ignored by git). `ng serve` reaches it through the `/media` proxy
+(`proxy.conf.json`).
+
+```bash
+npm run dev     # media server (port 4300) + ng serve, together
+npm run media   # media server only
+```
+
+Video trimming runs in the browser with FFmpeg.wasm; its files are copied to `/ffmpeg` at build
+time (see `angular.json` → `assets`) and downloaded only the first time a clip is trimmed.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

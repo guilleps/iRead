@@ -4,6 +4,7 @@ import { teacherAuthGuard } from '../../core/auth/teacher-auth.guard';
 import { Layout } from '../../core/layout/layout';
 import { PATHS } from '../../core/routing/app-paths';
 import { pendingChangesGuard } from '../../shared/guards/pending-changes.guard';
+import { StoryMode } from '../../shared/models/story.model';
 import { storyResolver } from './session/story.resolver';
 
 const { teacher } = PATHS;
@@ -39,11 +40,39 @@ export default [
         loadComponent: () => import('./profile/profile').then((m) => m.Profile),
       },
 
-      // Creación de historia (datos + preguntas en una sola pantalla).
-      // Avisa antes de salir si hay avance sin guardar.
+      // Creación de historia: primero se elige el tipo, luego el editor de ese tipo.
+      // El editor avisa antes de salir si hay avance sin guardar.
       {
         path: `${teacher.stories}/${teacher.newStory}`,
-        title: 'Crea tu historia',
+        children: [
+          {
+            path: '',
+            title: 'Crea tu historia',
+            loadComponent: () =>
+              import('./story-mode-picker/story-mode-picker').then((m) => m.StoryModePicker),
+          },
+          {
+            path: teacher.images,
+            title: 'Historia con imágenes',
+            data: { mode: 'images' satisfies StoryMode },
+            canDeactivate: [pendingChangesGuard],
+            loadComponent: () => import('./story-editor/story-editor').then((m) => m.StoryEditor),
+          },
+          {
+            path: teacher.videos,
+            title: 'Historia con videos',
+            data: { mode: 'videos' satisfies StoryMode },
+            canDeactivate: [pendingChangesGuard],
+            loadComponent: () => import('./story-editor/story-editor').then((m) => m.StoryEditor),
+          },
+        ],
+      },
+
+      // Editar una historia existente (mismo editor, precargado).
+      {
+        path: `${teacher.stories}/:${teacher.storyId}/${teacher.edit}`,
+        title: 'Editar historia',
+        resolve: { story: storyResolver },
         canDeactivate: [pendingChangesGuard],
         loadComponent: () => import('./story-editor/story-editor').then((m) => m.StoryEditor),
       },

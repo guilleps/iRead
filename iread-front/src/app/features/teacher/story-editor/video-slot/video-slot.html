@@ -1,0 +1,168 @@
+@if (media(); as current) {
+  <!-- Clip ya asignado a esta pregunta -->
+  <app-media-view [media]="current" />
+  <div class="mt-3 flex gap-2">
+    <button type="button" class="btn btn-outline btn-sm" (click)="clear()">Cambiar clip</button>
+  </div>
+} @else {
+  <!-- Pestañas -->
+  <div
+    class="mb-4 inline-flex rounded-full bg-gray-100 p-1 text-sm"
+    role="tablist"
+    aria-label="Cómo agregar el video"
+  >
+    <button
+      type="button"
+      role="tab"
+      class="cursor-pointer rounded-full px-4 py-1.5 font-medium transition"
+      [class]="tab() === 'upload' ? 'bg-white shadow-sm' : 'text-gray-600 hover:text-black'"
+      [attr.aria-selected]="tab() === 'upload'"
+      [disabled]="!!task()"
+      (click)="tab.set('upload')"
+    >
+      Subir clip
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="cursor-pointer rounded-full px-4 py-1.5 font-medium transition"
+      [class]="tab() === 'trim' ? 'bg-white shadow-sm' : 'text-gray-600 hover:text-black'"
+      [attr.aria-selected]="tab() === 'trim'"
+      [disabled]="!!task()"
+      (click)="tab.set('trim')"
+    >
+      Recortar de un video
+    </button>
+  </div>
+
+  @if (tab() === 'upload') {
+    @if (!task()) {
+      <app-file-drop
+        [accept]="accept"
+        title="Arrastra el clip de esta pregunta o haz clic para elegirlo"
+        hint="MP4, WebM o MOV · máximo 500 MB"
+        (picked)="uploadClip($event)"
+      />
+    }
+  } @else if (!sourceUrl()) {
+    <app-file-drop
+      [accept]="accept"
+      title="Elige el video completo de la historia"
+      hint="No se sube completo: solo se guarda el tramo que recortes para cada pregunta."
+      (picked)="chooseSource($event)"
+    />
+  } @else {
+    <!-- Recortador -->
+    <div class="mb-2 flex items-center justify-between gap-2 text-sm">
+      <span class="truncate text-gray-600" [title]="source()?.name">{{ source()?.name }}</span>
+      <button
+        type="button"
+        class="shrink-0 cursor-pointer font-semibold text-brand-blue hover:underline"
+        [disabled]="!!task()"
+        (click)="source.set(null)"
+      >
+        Cambiar video
+      </button>
+    </div>
+
+    <app-video-player #player [src]="sourceUrl()!" />
+
+    <!-- Línea de tiempo con el tramo seleccionado -->
+    <div class="relative mt-4 h-2 rounded-full bg-gray-200" aria-hidden="true">
+      <div
+        class="absolute inset-y-0 rounded-full bg-brand-orange"
+        [style.left.%]="percent(start())"
+        [style.width.%]="percent(segmentLength())"
+      ></div>
+    </div>
+
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      <div>
+        <div class="mb-1 flex items-center justify-between">
+          <label class="text-sm font-semibold" for="trim-start">Inicio</label>
+          <span class="font-mono text-sm">{{ formatTime(start()) }}</span>
+        </div>
+        <input
+          id="trim-start"
+          type="range"
+          step="0.1"
+          min="0"
+          class="w-full accent-brand-orange"
+          [max]="duration()"
+          [value]="start()"
+          (input)="setStart(+$any($event.target).value)"
+        />
+        <button
+          type="button"
+          class="mt-1 cursor-pointer text-sm font-medium text-brand-blue hover:underline"
+          (click)="markStart()"
+        >
+          Usar posición actual
+        </button>
+      </div>
+      <div>
+        <div class="mb-1 flex items-center justify-between">
+          <label class="text-sm font-semibold" for="trim-end">Fin</label>
+          <span class="font-mono text-sm">{{ formatTime(end()) }}</span>
+        </div>
+        <input
+          id="trim-end"
+          type="range"
+          step="0.1"
+          min="0"
+          class="w-full accent-brand-orange"
+          [max]="duration()"
+          [value]="end()"
+          (input)="setEnd(+$any($event.target).value)"
+        />
+        <button
+          type="button"
+          class="mt-1 cursor-pointer text-sm font-medium text-brand-blue hover:underline"
+          (click)="markEnd()"
+        >
+          Usar posición actual
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <span class="text-sm text-gray-600">
+        Tramo: <strong class="font-mono">{{ formatTime(segmentLength()) }}</strong>
+      </span>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          [disabled]="!segmentValid() || !!task()"
+          (click)="previewSegment()"
+        >
+          Ver tramo
+        </button>
+        <button
+          type="button"
+          class="btn btn-orange btn-sm"
+          [disabled]="!segmentValid() || !!task()"
+          (click)="trimAndUse()"
+        >
+          Recortar y usar
+        </button>
+      </div>
+    </div>
+  }
+}
+
+@if (task()) {
+  <div class="mt-4" role="status">
+    <p class="mb-1 text-sm text-gray-600">{{ taskLabel() }}</p>
+    <div class="h-2 overflow-hidden rounded-full bg-gray-200">
+      <div
+        class="h-full bg-brand-orange transition-all"
+        [class.animate-pulse]="taskProgress() === 0"
+        [style.width.%]="taskProgress() === 0 ? 100 : taskProgress() * 100"
+      ></div>
+    </div>
+  </div>
+}
+@if (error(); as message) {
+  <p class="mt-3 text-sm font-medium text-red-600" role="alert">{{ message }}</p>
+}

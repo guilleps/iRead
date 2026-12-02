@@ -10,7 +10,7 @@ export const STORIES_MOCK: Story[] = [
     title: 'Risitos de Oro en el Bosque',
     accessWord: 'Arbolrojo',
     dateCreation: '2024-03-12',
-    imgPreview: 'assets/second.png',
+    imgPreview: 'assets/default_image.webp',
     active: false,
   },
   {
@@ -18,7 +18,7 @@ export const STORIES_MOCK: Story[] = [
     title: 'El viaje de la tortuga',
     accessWord: 'Marazul',
     dateCreation: '2024-04-02',
-    imgPreview: 'assets/third.png',
+    imgPreview: 'assets/default_image.webp',
     active: false,
   },
   {
@@ -26,7 +26,7 @@ export const STORIES_MOCK: Story[] = [
     title: 'Aventuras en la biblioteca',
     accessWord: 'Librosmagicos',
     dateCreation: '2024-02-20',
-    imgPreview: 'assets/interactua.png',
+    imgPreview: 'assets/default_image.webp',
     active: false,
   },
 ];
@@ -36,7 +36,7 @@ const options = (texts: string[], correctIndex: number) =>
 
 export const QUIZ_MOCK: QuizQuestion[] = [
   {
-    canvas: 'assets/second.png',
+    media: { kind: 'image', url: 'assets/default_image.webp' },
     questionText: '¿Dónde vivía la protagonista de la historia?',
     options: options(
       ['En una casa del bosque', 'En la ciudad', 'En una isla', 'En un castillo'],
@@ -45,7 +45,7 @@ export const QUIZ_MOCK: QuizQuestion[] = [
     vocabulary: [{ word: 'Bosque', meaning: 'Sitio poblado de árboles y matas.' }],
   },
   {
-    canvas: 'assets/third.png',
+    media: { kind: 'image', url: 'assets/default_image.webp' },
     questionText: '¿Qué encontró al entrar a la casa?',
     options: options(['Un perro', 'Tres platos de sopa', 'Un mapa', 'Una llave'], 1),
     vocabulary: [
@@ -54,7 +54,7 @@ export const QUIZ_MOCK: QuizQuestion[] = [
     ],
   },
   {
-    canvas: 'assets/fourth.png',
+    media: { kind: 'image', url: 'assets/default_image.webp' },
     questionText: '¿Por qué eligió la última silla?',
     options: options(
       ['Era la más bonita', 'Era la más alta', 'Era de su tamaño', 'Estaba rota'],
@@ -63,13 +63,13 @@ export const QUIZ_MOCK: QuizQuestion[] = [
     vocabulary: [],
   },
   {
-    canvas: 'assets/fifth.png',
+    media: { kind: 'image', url: 'assets/default_image.webp' },
     questionText: '¿Quiénes llegaron al final?',
     options: options(['Sus padres', 'Los tres osos', 'Un leñador', 'Sus amigos'], 1),
     vocabulary: [{ word: 'Leñador', meaning: 'Persona que corta leña.' }],
   },
   {
-    canvas: 'assets/interactua.png',
+    media: { kind: 'image', url: 'assets/default_image.webp' },
     questionText: '¿Qué aprendió la protagonista?',
     options: options(
       ['A cocinar', 'A respetar lo ajeno', 'A correr rápido', 'A dormir temprano'],

@@ -4,7 +4,9 @@ import { URLS } from '../../../core/routing/app-paths';
 import { RouterLink } from '@angular/router';
 import { Dialog } from '../../../shared/components/dialog/dialog';
 import { ShareStory } from '../../../shared/components/share-story/share-story';
-import { StoriesStore } from '../../../shared/data/stories.store';
+import { MediaUpload } from '../../../core/media/media-upload.service';
+import { ConfirmService } from '../../../shared/components/confirm-dialog/confirm.service';
+import { StoriesStore, storyMediaUrls } from '../../../shared/data/stories.store';
 import { Story } from '../../../shared/models/story.model';
 
 type SortMode = 'recent' | 'alpha';
@@ -20,7 +22,10 @@ export class StoryList {
   protected readonly urls = URLS;
 
   // TODO: obtener las historias del docente desde el backend (StoriesService.getStoriesByTeacherId).
-  private readonly stories = inject(StoriesStore).stories;
+  private readonly store = inject(StoriesStore);
+  private readonly stories = this.store.stories;
+  private readonly confirm = inject(ConfirmService);
+  private readonly uploader = inject(MediaUpload);
   /** Historia cuyo enlace/QR se está compartiendo. */
   protected readonly sharing = signal<Story | null>(null);
   protected readonly sort = signal<SortMode>('recent');
@@ -36,4 +41,19 @@ export class StoryList {
       ? list.sort((a, b) => a.title.localeCompare(b.title))
       : list.sort((a, b) => Date.parse(b.dateCreation) - Date.parse(a.dateCreation));
   });
+
+  protected async remove(story: Story): Promise<void> {
+    const confirmed = await this.confirm.ask({
+      title: '¿Eliminar esta historia?',
+      message: `Se eliminará "${story.title}" con sus preguntas, imágenes y videos. Esta acción no se puede deshacer.`,
+      cancelLabel: 'Cancelar',
+      confirmLabel: 'Eliminar',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    // TODO: eliminar en el backend (StoriesService.deleteStory).
+    this.store.remove(story.id);
+    storyMediaUrls(story).forEach((url) => this.uploader.remove(url));
+  }
 }
