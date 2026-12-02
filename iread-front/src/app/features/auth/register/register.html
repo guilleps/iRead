@@ -1,0 +1,50 @@
+<app-card-page heading="Regístrate" [backLink]="urls.auth.join">
+  <p class="text-xl leading-relaxed text-gray-600">Crea tu cuenta de docente.</p>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" class="mt-8 space-y-5 text-left" novalidate>
+    <div class="grid gap-5 sm:grid-cols-2">
+      <app-form-field
+        label="Nombres"
+        placeholder="Escribe tu nombre"
+        autocomplete="given-name"
+        [control]="form.controls.name"
+      />
+      <app-form-field
+        label="Apellidos"
+        placeholder="Escribe tus apellidos"
+        autocomplete="family-name"
+        [control]="form.controls.surname"
+      />
+    </div>
+    <app-form-field
+      label="Correo electrónico"
+      type="email"
+      placeholder="ejemplo@gmail.com"
+      autocomplete="email"
+      [control]="form.controls.email"
+    />
+    <app-form-field
+      label="Contraseña"
+      type="password"
+      placeholder="Al menos 8 caracteres"
+      autocomplete="new-password"
+      [control]="form.controls.password"
+    />
+    <label class="flex cursor-pointer items-center gap-3 text-sm text-gray-700">
+      <input type="checkbox" formControlName="newsletter" class="size-5 shrink-0 accent-black" />
+      Acepto que envíen a mi correo novedades sobre iRead
+    </label>
+
+    <button type="submit" class="btn btn-black btn-block mt-3">Registrarme</button>
+  </form>
+
+  <div class="divider-text my-8">¿Ya tienes una cuenta?</div>
+  <a [routerLink]="urls.auth.login" class="btn btn-outline w-full">Iniciar Sesión</a>
+</app-card-page>
+
+<app-dialog title="Bienvenido" [open]="successOpen()" (closed)="finish()">
+  <p>
+    Tu registro ha sido exitoso. Revisa tu correo electrónico y confirma la creación de tu cuenta.
+  </p>
+  <button dialog-actions type="button" class="btn btn-black btn-sm" (click)="finish()">OK</button>
+</app-dialog>

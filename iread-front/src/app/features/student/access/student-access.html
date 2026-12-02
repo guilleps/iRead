@@ -1,0 +1,71 @@
+<app-card-page
+  [heading]="step() === 1 ? '¡Hola Estudiante!' : 'Ingresa tu nombre'"
+  [showBack]="step() === 2"
+  (backPressed)="step.set(1)"
+>
+  @if (step() === 1) {
+    <p class="text-xl leading-relaxed text-gray-600 md:text-2xl">
+      Tu docente te compartirá una palabra <br class="hidden sm:block" />
+      clave para que ingreses a la Historia.
+    </p>
+
+    <form class="mt-10 flex w-full flex-col items-center" (ngSubmit)="submitCode()">
+      <label for="accessWord" class="mb-4 text-2xl font-bold text-brand-blue md:text-3xl">
+        Ingresa el Código
+      </label>
+      <input
+        id="accessWord"
+        name="accessWord"
+        type="text"
+        required
+        placeholder="Ejm: Arbolrojo"
+        autocomplete="off"
+        class="input-hero"
+        [(ngModel)]="code"
+      />
+      <button type="submit" class="btn btn-orange btn-block mt-6" [disabled]="!code().trim()">
+        Comenzar
+      </button>
+    </form>
+  } @else {
+    <p class="text-xl leading-relaxed text-gray-600 md:text-2xl">
+      Ingresa tu nombre con el que el docente te <br class="hidden sm:block" />
+      identificará.
+    </p>
+    <p
+      class="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-gray-100 px-4 py-1.5 text-sm text-gray-500"
+    >
+      <svg
+        class="size-4 shrink-0"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke-width="2"
+        stroke="currentColor"
+        aria-hidden="true"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"
+        />
+      </svg>
+      Lo recomendado es primer nombre y primer apellido
+    </p>
+
+    <form class="mt-8 flex w-full flex-col items-center" (ngSubmit)="submitName()">
+      <input
+        name="studentName"
+        type="text"
+        required
+        placeholder="Ejm: Luis Sanchez"
+        autocomplete="name"
+        aria-label="Tu nombre"
+        class="input-hero"
+        [(ngModel)]="name"
+      />
+      <button type="submit" class="btn btn-orange btn-block mt-6" [disabled]="!name().trim()">
+        Ir a la Historia
+      </button>
+    </form>
+  }
+</app-card-page>
