@@ -1,0 +1,131 @@
+<app-page tone="light">
+  <div
+    class="mt-4 w-full max-w-2xl rounded-[2rem] bg-white px-6 py-10 text-left shadow-xl ring-1 ring-black/5 sm:px-12"
+  >
+    <h1 class="page-title text-center">Mi perfil</h1>
+    <span class="mx-auto mt-4 mb-8 block h-1.5 w-16 rounded-full bg-brand-blue/80"></span>
+
+    <form [formGroup]="form" (ngSubmit)="save()" class="space-y-8" novalidate>
+      <!-- Foto -->
+      <section class="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
+        <app-avatar size="lg" [name]="account.fullName()" [photo]="photo()" />
+        <div class="text-center sm:text-left">
+          <p class="mb-3 font-semibold text-gray-800">Foto de perfil</p>
+          <div class="flex flex-wrap justify-center gap-3 sm:justify-start">
+            <button
+              type="button"
+              class="btn btn-outline px-5 py-2 text-base"
+              (click)="fileInput.click()"
+            >
+              {{ photo() ? 'Cambiar foto' : 'Subir foto' }}
+            </button>
+            @if (photo()) {
+              <button
+                type="button"
+                class="cursor-pointer rounded-full px-4 py-2 text-base text-red-600 transition hover:bg-red-50"
+                (click)="removePhoto()"
+              >
+                Quitar
+              </button>
+            }
+          </div>
+          <p class="mt-2 text-sm text-gray-500">JPG, PNG o WebP · máximo 5 MB</p>
+          @if (photoError(); as error) {
+            <p class="mt-2 text-sm font-medium text-red-600" role="alert">{{ error }}</p>
+          }
+          <input
+            #fileInput
+            type="file"
+            accept="image/*"
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+            (change)="onPhotoSelected($event)"
+          />
+        </div>
+      </section>
+
+      <!-- Datos personales -->
+      <section class="space-y-5">
+        <div class="grid gap-5 sm:grid-cols-2">
+          <app-form-field
+            label="Nombres"
+            autocomplete="given-name"
+            [control]="form.controls.name"
+          />
+          <app-form-field
+            label="Apellidos"
+            autocomplete="family-name"
+            [control]="form.controls.surname"
+          />
+        </div>
+        <label class="form-label">
+          Correo electrónico
+          <input
+            type="email"
+            readonly
+            class="input-pill cursor-not-allowed bg-gray-100 text-gray-500 focus:border-gray-200 focus:bg-gray-100"
+            [value]="account.profile()?.email ?? ''"
+          />
+        </label>
+      </section>
+
+      <!-- Dónde enseña -->
+      <fieldset class="space-y-4">
+        <legend class="form-label mb-3">¿Dónde enseñas?</legend>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label
+            class="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-gray-200 p-4 transition hover:border-gray-400 has-checked:border-black has-checked:bg-gray-50"
+          >
+            <input
+              type="radio"
+              formControlName="teachingType"
+              value="institution"
+              class="mt-1 size-4 accent-black"
+            />
+            <span>
+              <span class="block font-semibold">Institución educativa</span>
+              <span class="text-sm text-gray-500">Colegio, academia o instituto</span>
+            </span>
+          </label>
+          <label
+            class="flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-gray-200 p-4 transition hover:border-gray-400 has-checked:border-black has-checked:bg-gray-50"
+          >
+            <input
+              type="radio"
+              formControlName="teachingType"
+              value="independent"
+              class="mt-1 size-4 accent-black"
+            />
+            <span>
+              <span class="block font-semibold">Docente independiente</span>
+              <span class="text-sm text-gray-500">Clases particulares o por tu cuenta</span>
+            </span>
+          </label>
+        </div>
+
+        @if (form.controls.teachingType.value === 'institution') {
+          <app-form-field
+            label="Nombre de la institución"
+            placeholder="Ej: Colegio San Martín"
+            autocomplete="organization"
+            [control]="form.controls.institution"
+          />
+        }
+      </fieldset>
+
+      <div>
+        <button type="submit" class="btn btn-black btn-block">Guardar cambios</button>
+        <p
+          class="mt-3 h-6 text-center text-base font-medium text-green-700 transition-opacity"
+          [class.opacity-0]="!saved()"
+          role="status"
+        >
+          @if (saved()) {
+            ✓ Perfil actualizado
+          }
+        </p>
+      </div>
+    </form>
+  </div>
+</app-page>

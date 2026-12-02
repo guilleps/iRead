@@ -17,15 +17,17 @@ export const PATHS = {
   student: {
     root: 'student',
     access: 'access',
+    join: 'join',
+    code: 'code',
     waitingRoom: 'waiting-room',
     quiz: 'quiz',
   },
   teacher: {
     root: 'teacher',
     dashboard: 'dashboard',
+    profile: 'profile',
     stories: 'stories',
     newStory: 'new',
-    questions: 'questions',
     storyId: 'storyId',
     session: 'session',
     live: 'live',
@@ -49,14 +51,16 @@ export const URLS = {
   },
   student: {
     access: `${studentUrl}/${student.access}`,
+    /** Enlace directo a una historia: el estudiante solo ingresa su nombre. */
+    join: (accessWord: string) => `${studentUrl}/${student.join}/${encodeURIComponent(accessWord)}`,
     waitingRoom: `${studentUrl}/${student.waitingRoom}`,
     quiz: `${studentUrl}/${student.quiz}`,
   },
   teacher: {
     dashboard: `/${teacher.root}/${teacher.dashboard}`,
+    profile: `/${teacher.root}/${teacher.profile}`,
     stories: storiesUrl,
     newStory: `${storiesUrl}/${teacher.newStory}`,
-    newStoryQuestions: `${storiesUrl}/${teacher.newStory}/${teacher.questions}`,
     session: sessionUrl,
     sessionLive: (storyId: number | string) => `${sessionUrl(storyId)}/${teacher.live}`,
     sessionLoading: (storyId: number | string) => `${sessionUrl(storyId)}/${teacher.loading}`,

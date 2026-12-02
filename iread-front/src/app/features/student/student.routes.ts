@@ -18,6 +18,13 @@ export default [
         loadComponent: () => import('./access/student-access').then((m) => m.StudentAccess),
       },
       {
+        // Enlace directo compartido por el docente (código ya incluido)
+        path: `${PATHS.student.join}/:${PATHS.student.code}`,
+        title: 'Únete a la historia',
+        data: withHeader({ links: PUBLIC_LINKS }),
+        loadComponent: () => import('./access/student-access').then((m) => m.StudentAccess),
+      },
+      {
         // Sin header de navegación (solo logo) y solo con código + nombre ingresados
         path: '',
         canActivateChild: [studentSessionGuard],

@@ -1,35 +1,42 @@
 <nav class="bg-white shadow-sm">
-  <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between px-4 py-3">
+  <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 py-3">
     <a [routerLink]="urls.home" class="flex items-center hover:opacity-95">
       <img src="assets/logos/logo-iread-color.webp" alt="iRead" class="w-40" />
     </a>
 
-    @if (hasMenu()) {
-      <!-- Toggle móvil -->
-      <button
-        type="button"
-        class="cursor-pointer rounded-lg p-2 hover:bg-black/5 lg:hidden"
-        aria-label="Abrir menú"
-        [attr.aria-expanded]="menuOpen()"
-        (click)="menuOpen.update((open) => !open)"
-      >
-        <svg
-          class="size-7"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke-width="1.5"
-          stroke="currentColor"
+    <!-- Avatar + toggle móvil: siempre visibles; en escritorio el avatar va al final -->
+    <div class="ml-auto flex items-center gap-2 lg:order-last lg:ml-0">
+      @if (accountVisible()) {
+        <app-account-menu />
+      }
+      @if (hasMenu()) {
+        <button
+          type="button"
+          class="cursor-pointer rounded-lg p-2 hover:bg-black/5 lg:hidden"
+          aria-label="Abrir menú"
+          [attr.aria-expanded]="menuOpen()"
+          (click)="menuOpen.update((open) => !open)"
         >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"
-          />
-        </svg>
-      </button>
+          <svg
+            class="size-7"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke-width="1.5"
+            stroke="currentColor"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"
+            />
+          </svg>
+        </button>
+      }
+    </div>
 
+    @if (hasMenu()) {
       <ul
-        class="w-full flex-col gap-2 pt-3 lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-6 lg:pt-0"
+        class="w-full flex-col gap-2 pt-3 lg:ml-auto lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-6 lg:pt-0"
         [class.hidden]="!menuOpen()"
         [class.flex]="menuOpen()"
       >
@@ -37,8 +44,10 @@
           <li>
             <a
               [routerLink]="item.link"
-              routerLinkActive="font-extrabold!"
-              class="block rounded-xl px-3.5 py-2.5 text-[22px] font-medium transition hover:bg-black/5"
+              class="block rounded-xl px-3.5 py-2.5 text-[22px] transition hover:bg-black/5"
+              [class.font-medium]="!isActive(item)"
+              [class.font-extrabold]="isActive(item)"
+              [attr.aria-current]="isActive(item) ? 'page' : null"
               (click)="menuOpen.set(false)"
             >
               {{ item.label }}

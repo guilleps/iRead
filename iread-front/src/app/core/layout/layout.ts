@@ -15,7 +15,12 @@ import { HeaderConfig } from './header/nav-links';
   imports: [RouterOutlet, Header],
   host: { class: 'flex flex-1 flex-col' },
   template: `
-    <app-header [links]="header().links ?? []" [hint]="header().hint" [cta]="header().cta" />
+    <app-header
+      [links]="header().links ?? []"
+      [hint]="header().hint"
+      [cta]="header().cta"
+      [showAccount]="!!header().showAccount"
+    />
     <div class="flex flex-1 flex-col"><router-outlet /></div>
   `,
 })
