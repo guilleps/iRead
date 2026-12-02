@@ -1,13 +1,15 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { URLS } from '../../../../core/routing/app-paths';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
+import { StoriesStore } from '../../../../shared/data/stories.store';
+import { DEFAULT_DURATION_HOURS, formatDuration } from '../../../../shared/utils/availability';
 import { Page } from '../../../../shared/components/page/page';
 import { Story } from '../../../../shared/models/story.model';
 
 /** Historia iniciada: muestra la palabra clave para compartir (antes body-iniciando). */
 @Component({
   selector: 'app-session-start',
-  imports: [RouterLink, Page],
+  imports: [Page],
   host: { class: 'flex flex-1 flex-col' },
   template: `
     <app-page tone="light" [backLink]="urls.teacher.stories">
@@ -21,13 +23,15 @@ import { Story } from '../../../../shared/models/story.model';
         {{ story().accessWord }}
       </p>
 
-      <p class="mt-10 mb-6 text-2xl">
+      <p class="mt-10 mb-4 text-2xl">
         Comparte esta palabra clave con tus <br class="hidden sm:block" />
         estudiantes para que se unan a la historia...
       </p>
+      <p class="mb-6 rounded-full bg-brand-blue/10 px-4 py-1.5 font-semibold text-brand-blue">
+        Al comenzar, estará disponible durante {{ duration() }}
+      </p>
 
-      <!-- TODO: activar la historia en el backend (StoriesService.activateStory). -->
-      <a [routerLink]="urls.teacher.sessionLive(story().id)" class="btn btn-orange">Comenzar</a>
+      <button type="button" class="btn btn-orange" (click)="begin()">Comenzar</button>
     </app-page>
   `,
 })
@@ -36,4 +40,17 @@ export class SessionStart {
 
   /** Resuelta por storyResolver. */
   readonly story = input.required<Story>();
+
+  private readonly stories = inject(StoriesStore);
+  private readonly router = inject(Router);
+
+  protected duration(): string {
+    return formatDuration(this.story().durationHours ?? DEFAULT_DURATION_HOURS);
+  }
+
+  protected begin(): void {
+    // TODO: activar la historia en el backend (StoriesService.activateStory).
+    this.stories.start(this.story().id);
+    this.router.navigateByUrl(URLS.teacher.sessionLive(this.story().id));
+  }
 }

@@ -26,6 +26,8 @@ export class Register {
     surname: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8)]],
+    /** Obligatorio: aceptar los Términos y Condiciones. */
+    acceptTerms: [false, Validators.requiredTrue],
     newsletter: [false],
   });
 

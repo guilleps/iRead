@@ -15,6 +15,10 @@ export interface Story {
   imgPreview: string;
   active: boolean;
   mode?: StoryMode;
+  /** Horas que la historia queda abierta desde que el docente la inicia (1–48). */
+  durationHours?: number;
+  /** Cuándo cierra la historia en curso (ISO); se fija al iniciarla. */
+  closesAt?: string | null;
   /** Preguntas creadas en el editor (las historias de ejemplo no las tienen). */
   questions?: QuizQuestion[];
 }

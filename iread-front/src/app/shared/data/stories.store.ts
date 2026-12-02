@@ -1,6 +1,7 @@
 import { effect, Injectable, signal } from '@angular/core';
 import { STORIES_MOCK } from '../mocks/data.mock';
 import { QuizQuestion, Story, StoryMode } from '../models/story.model';
+import { closingTime, DEFAULT_DURATION_HOURS } from '../utils/availability';
 
 const STORAGE_KEY = 'iread.stories';
 /** Portada que se usa cuando el docente no elige una. */
@@ -13,6 +14,8 @@ export interface StoryInput {
   questions?: QuizQuestion[];
   /** URL de la portada; si no se indica, se usa la imagen por defecto. */
   cover?: string | null;
+  /** Horas que queda abierta al iniciarla (1–48). */
+  durationHours?: number;
 }
 
 function readStories(): Story[] {
@@ -31,10 +34,11 @@ const cleanQuestions = (questions?: QuizQuestion[]) =>
     vocabulary: q.vocabulary.filter((v) => v.word.trim() && v.meaning.trim()),
   }));
 
-const toFields = ({ title, accessWord, mode, questions, cover }: StoryInput) => ({
+const toFields = ({ title, accessWord, mode, questions, cover, durationHours }: StoryInput) => ({
   title: title.trim(),
   accessWord: accessWord.trim(),
   imgPreview: cover || DEFAULT_COVER,
+  durationHours: durationHours ?? DEFAULT_DURATION_HOURS,
   mode,
   questions: cleanQuestions(questions),
 });
@@ -92,7 +96,28 @@ export class StoriesStore {
     return updated;
   }
 
+  /** El docente inicia la historia: queda abierta durante `durationHours`. */
+  start(id: number): Story | undefined {
+    return this.patch(id, (story) => ({
+      active: true,
+      closesAt: closingTime(story.durationHours ?? DEFAULT_DURATION_HOURS),
+    }));
+  }
+
+  /** El docente termina la historia antes de tiempo (o al ver resultados). */
+  close(id: number): Story | undefined {
+    return this.patch(id, () => ({ active: false, closesAt: new Date().toISOString() }));
+  }
+
   remove(id: number): void {
     this.stories.update((list) => list.filter((s) => s.id !== id));
+  }
+
+  private patch(id: number, changes: (story: Story) => Partial<Story>): Story | undefined {
+    const current = this.find(id);
+    if (!current) return undefined;
+    const updated = { ...current, ...changes(current) };
+    this.stories.update((list) => list.map((s) => (s.id === id ? updated : s)));
+    return updated;
   }
 }

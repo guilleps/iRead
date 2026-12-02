@@ -15,7 +15,8 @@ export const appConfig: ApplicationConfig = {
       routes,
       // Permite recibir parámetros de ruta (ej. :id) como input() en los componentes
       withComponentInputBinding(),
-      withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
+      // 'top' al cambiar de página; los #fragmentos (ej. índice de Términos) hacen scroll a su sección
+      withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' }),
     ),
     { provide: TitleStrategy, useClass: PageTitleStrategy },
   ],

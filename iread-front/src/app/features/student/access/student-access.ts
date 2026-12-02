@@ -3,6 +3,8 @@ import { URLS } from '../../../core/routing/app-paths';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CardPage } from '../../../shared/components/card-page/card-page';
+import { StoriesStore } from '../../../shared/data/stories.store';
+import { hasExpired } from '../../../shared/utils/availability';
 import { StudentSession } from '../student-session';
 
 /**
@@ -22,6 +24,8 @@ export class StudentAccess implements OnInit {
 
   private readonly router = inject(Router);
   private readonly session = inject(StudentSession);
+  private readonly stories = inject(StoriesStore);
+  protected readonly codeError = signal<string | null>(null);
 
   protected readonly step = signal<1 | 2>(1);
   protected readonly code = signal(this.session.accessWord());
@@ -38,6 +42,11 @@ export class StudentAccess implements OnInit {
   protected submitCode(): void {
     if (!this.code().trim()) return;
     // TODO: validar la palabra de acceso contra el backend (StudentService.accessStory).
+    if (hasExpired(this.stories.findByAccessWord(this.code()))) {
+      this.codeError.set('Esta historia ya cerró. Pídele a tu docente un nuevo código.');
+      return;
+    }
+    this.codeError.set(null);
     this.session.accessWord.set(this.code().trim());
     this.step.set(2);
   }

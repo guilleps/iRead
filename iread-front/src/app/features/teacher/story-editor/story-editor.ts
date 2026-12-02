@@ -9,7 +9,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormsModule, NonNullableFormBuilder, Validators } from '@angular/forms';
+import {
+  FormsModule,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MediaUpload } from '../../../core/media/media-upload.service';
 import { URLS } from '../../../core/routing/app-paths';
@@ -21,6 +26,13 @@ import { ShareStory } from '../../../shared/components/share-story/share-story';
 import { DEFAULT_COVER, StoriesStore, storyMediaUrls } from '../../../shared/data/stories.store';
 import { HasPendingChanges, warnBeforeUnload } from '../../../shared/guards/pending-changes.guard';
 import { QuizQuestion, Story, StoryMedia, StoryMode } from '../../../shared/models/story.model';
+import {
+  DEFAULT_DURATION_HOURS,
+  DURATION_PRESETS,
+  formatDuration,
+  MAX_DURATION_HOURS,
+  MIN_DURATION_HOURS,
+} from '../../../shared/utils/availability';
 import { ImageSlot } from './image-slot/image-slot';
 import { VideoSlot } from './video-slot/video-slot';
 
@@ -64,6 +76,7 @@ const hasContent = (q: QuizQuestion) =>
   selector: 'app-story-editor',
   imports: [
     FormsModule,
+    ReactiveFormsModule,
     RouterLink,
     FormField,
     Dialog,
@@ -103,7 +116,16 @@ export class StoryEditor implements HasPendingChanges, OnInit {
   protected readonly details = inject(NonNullableFormBuilder).group({
     title: ['', Validators.required],
     accessWord: ['', [Validators.required, Validators.minLength(10)]],
+    /** Horas que la historia queda abierta desde que se inicia (máx. 2 días). */
+    durationHours: [
+      DEFAULT_DURATION_HOURS,
+      [Validators.required, Validators.min(MIN_DURATION_HOURS), Validators.max(MAX_DURATION_HOURS)],
+    ],
   });
+  protected readonly durationPresets = DURATION_PRESETS;
+  protected readonly formatDuration = formatDuration;
+  protected readonly minDuration = MIN_DURATION_HOURS;
+  protected readonly maxDuration = MAX_DURATION_HOURS;
 
   protected readonly minQuestions = MIN_QUESTIONS;
   protected readonly maxQuestions = MAX_QUESTIONS;
@@ -153,7 +175,11 @@ export class StoryEditor implements HasPendingChanges, OnInit {
   ngOnInit(): void {
     const story = this.story();
     if (story) {
-      this.details.reset({ title: story.title, accessWord: story.accessWord });
+      this.details.reset({
+        title: story.title,
+        accessWord: story.accessWord,
+        durationHours: story.durationHours ?? DEFAULT_DURATION_HOURS,
+      });
       if (story.questions?.length) {
         this.questions.set(structuredClone(story.questions));
       }
@@ -245,6 +271,12 @@ export class StoryEditor implements HasPendingChanges, OnInit {
     this.coverDialogOpen.set(true);
   }
 
+  protected setDuration(hours: number): void {
+    const control = this.details.controls.durationHours;
+    control.setValue(hours);
+    control.markAsDirty();
+  }
+
   protected setCover(media: StoryMedia | null): void {
     const previous = this.cover();
     this.cover.set(media?.url ?? null);
@@ -254,10 +286,11 @@ export class StoryEditor implements HasPendingChanges, OnInit {
   /** Guarda la historia (nueva o editada) con la portada elegida o la por defecto. */
   protected confirmSave(): void {
     // TODO: crear/actualizar la historia en el backend (StoriesService).
-    const { title, accessWord } = this.details.getRawValue();
+    const { title, accessWord, durationHours } = this.details.getRawValue();
     const data = {
       title,
       accessWord,
+      durationHours,
       mode: this.mode(),
       questions: this.questions(),
       cover: this.cover(),

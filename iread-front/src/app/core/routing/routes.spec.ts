@@ -68,16 +68,27 @@ describe('Rutas de la app', () => {
     expect(activeLink()).toBe('Crea');
   });
 
-  it('la sesión recibe la historia resuelta y enlaza a la siguiente pantalla', async () => {
+  it('la sesión abre la historia durante su plazo y "Terminar" la cierra', async () => {
     signIn();
+    const stories = TestBed.inject(StoriesStore);
     await harness.navigateByUrl(URLS.teacher.session(1));
     expect(root().textContent).toContain('Arbolrojo');
-    const start = root().querySelector('a.btn') as HTMLAnchorElement;
-    expect(start.getAttribute('href')).toBe(URLS.teacher.sessionLive(1));
+    expect(root().textContent).toContain('estará disponible durante');
 
-    await harness.navigateByUrl(URLS.teacher.sessionLive(1));
-    const finish = root().querySelector('a.btn') as HTMLAnchorElement;
-    expect(finish.getAttribute('href')).toBe(URLS.teacher.sessionLoading(1));
+    const before = Date.now();
+    (root().querySelector('button.btn-orange') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    expect(url()).toBe(URLS.teacher.sessionLive(1));
+    const started = stories.find(1)!;
+    expect(started.active).toBe(true);
+    const hours = (Date.parse(started.closesAt!) - before) / 3_600_000;
+    expect(Math.round(hours)).toBe(started.durationHours ?? 24);
+    expect(root().textContent).toContain('Disponible hasta');
+
+    (root().querySelector('button.btn-orange') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    expect(url()).toBe(URLS.teacher.sessionLoading(1));
+    expect(stories.find(1)!.active).toBe(false);
   });
 
   it('una historia inexistente redirige al listado', async () => {
@@ -138,6 +149,8 @@ describe('Rutas de la app', () => {
       fill('family-name', 'Pérez');
       fill('email', 'elena@colegio.edu');
       fill('new-password', '12345678');
+      const terms = form.querySelector('input[formControlName="acceptTerms"]') as HTMLInputElement;
+      terms.click();
       (form.querySelector('button[type="submit"]') as HTMLButtonElement).click();
       await harness.fixture.whenStable();
       expect(TestBed.inject(TeacherAccount).fullName()).toBe('Elena Pérez');
@@ -248,7 +261,7 @@ describe('Rutas de la app', () => {
       clickButton('Guardar');
       await harness.fixture.whenStable();
       expect(url()).toBe(URLS.teacher.newStoryWith('images'));
-      expect(root().textContent).toContain('Completa el título y la palabra de acceso');
+      expect(root().textContent).toContain('Completa el título, la palabra de acceso');
 
       // Con datos válidos, guarda y muestra el enlace directo para compartir
       typeTitle('Mi historia');
@@ -448,13 +461,13 @@ describe('Rutas de la app', () => {
       await harness.navigateByUrl(URLS.student.quiz);
 
       for (let i = 0; i < 3; i++) {
-        buttonByText('Sí')!.click();
+        (root().querySelector('[role="radio"]') as HTMLButtonElement).click(); // "A: Sí"
         await harness.fixture.whenStable();
-        buttonByText(i < 2 ? 'Siguiente' : 'FINALIZAR')!.click();
+        buttonByText(i < 2 ? 'Siguiente' : 'Finalizar')!.click();
         await harness.fixture.whenStable();
       }
-      expect(root().textContent).toContain('Tu puntaje: 20/20 Puntos');
-      expect(root().textContent).toContain('Total de preguntas formuladas: 3');
+      expect(root().querySelector('[aria-label="Tu puntaje: 20 de 20"]')).not.toBeNull();
+      expect(root().querySelector('dd:last-of-type')?.textContent).toContain('3');
     });
   });
 
@@ -668,6 +681,166 @@ describe('Rutas de la app', () => {
       click('Guardar sin portada');
       await harness.fixture.whenStable();
       expect(remove).toHaveBeenCalledWith('/media/files/orig.jpg');
+    });
+  });
+
+  describe('disponibilidad de la historia', () => {
+    const buttonByText = (text: string) =>
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as
+        HTMLButtonElement | undefined;
+
+    it('el docente elige cuánto dura (máx. 2 días) y se guarda con la historia', async () => {
+      signIn();
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
+      expect(buttonByText('1 día')?.getAttribute('aria-pressed')).toBe('true'); // por defecto 24 h
+
+      const hours = root().querySelector(
+        'input[aria-label="Horas de disponibilidad"]',
+      ) as HTMLInputElement;
+      hours.value = '72';
+      hours.dispatchEvent(new Event('input'));
+      await harness.fixture.whenStable();
+      expect(root().textContent).toContain('máximo 2 días');
+
+      buttonByText('2 días')!.click();
+      await harness.fixture.whenStable();
+      const fill = (placeholder: string, value: string) => {
+        const input = root().querySelector(
+          `input[placeholder="${placeholder}"]`,
+        ) as HTMLInputElement;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+      };
+      fill('Ingresa un título creativo', 'Con plazo');
+      fill('Al menos 10 letras', 'ConPlazo123');
+      buttonByText('Guardar')!.click();
+      await harness.fixture.whenStable();
+      buttonByText('Guardar sin portada')!.click();
+      await harness.fixture.whenStable();
+      expect(TestBed.inject(StoriesStore).findByAccessWord('ConPlazo123')?.durationHours).toBe(48);
+    });
+
+    it('una historia vencida no deja entrar al estudiante', async () => {
+      const stories = TestBed.inject(StoriesStore);
+      const story = stories.add({ title: 'Vencida', accessWord: 'Vencida1234', durationHours: 1 });
+      stories.stories.update((list) =>
+        list.map((s) =>
+          s.id === story.id
+            ? { ...s, active: true, closesAt: new Date(Date.now() - 1000).toISOString() }
+            : s,
+        ),
+      );
+
+      await harness.navigateByUrl(URLS.student.join('Vencida1234'));
+      expect(root().textContent).toContain('Esta historia ya cerró');
+      expect(root().textContent).not.toContain('Ingresa tu nombre');
+    });
+
+    it('el cuestionario muestra cuánto falta para que cierre', async () => {
+      const stories = TestBed.inject(StoriesStore);
+      const story = stories.add({ title: 'Abierta', accessWord: 'Abierta1234', durationHours: 3 });
+      stories.start(story.id);
+      const session = TestBed.inject(StudentSession);
+      session.accessWord.set('Abierta1234');
+      session.name.set('Ana');
+
+      await harness.navigateByUrl(URLS.student.quiz);
+      expect(root().textContent).toContain('Abierta');
+      expect(root().textContent).toMatch(/Cierra en (2 h 59 min|3 h)/);
+    });
+  });
+
+  describe('mensaje del resultado', () => {
+    /** Responde una historia de `total` preguntas acertando las primeras `hits`. */
+    const play = async (total: number, hits: number) => {
+      const question = (i: number) => ({
+        media: null,
+        questionText: `P${i}`,
+        options: [
+          { text: 'Bien', correct: true },
+          { text: 'Mal', correct: false },
+        ],
+        vocabulary: [],
+      });
+      TestBed.inject(StoriesStore).add({
+        title: 'Mensajes',
+        accessWord: 'Mensajes1234',
+        questions: Array.from({ length: total }, (_, i) => question(i)),
+      });
+      const session = TestBed.inject(StudentSession);
+      session.accessWord.set('Mensajes1234');
+      session.name.set('Ana');
+      await harness.navigateByUrl(URLS.student.quiz);
+
+      for (let i = 0; i < total; i++) {
+        const options = root().querySelectorAll('[role="radio"]');
+        (options[i < hits ? 0 : 1] as HTMLButtonElement).click();
+        await harness.fixture.whenStable();
+        const next = [...root().querySelectorAll('button')].find((b) =>
+          ['Siguiente', 'Finalizar'].includes(b.textContent?.trim() ?? ''),
+        ) as HTMLButtonElement;
+        next.click();
+        await harness.fixture.whenStable();
+      }
+      return root().querySelector('h2')?.textContent?.trim();
+    };
+
+    it('todas correctas: ¡Eres asombroso!', async () => {
+      expect(await play(3, 3)).toBe('¡Eres asombroso, Ana!');
+    });
+
+    it('más correctas que incorrectas: ¡Sigue así!', async () => {
+      expect(await play(3, 2)).toBe('¡Sigue así, Ana!');
+    });
+
+    it('más incorrectas que correctas: ¡No te rindas!', async () => {
+      expect(await play(3, 1)).toBe('¡No te rindas, Ana!');
+    });
+
+    it('todas incorrectas: ¡Para la próxima!', async () => {
+      expect(await play(3, 0)).toBe('¡Para la próxima, Ana!');
+    });
+  });
+
+  describe('términos y condiciones', () => {
+    it('la página muestra el índice y las secciones fundamentales', async () => {
+      await harness.navigateByUrl(URLS.terms);
+      expect(TestBed.inject(Title).getTitle()).toBe('Términos y Condiciones | iRead');
+      const text = root().textContent ?? '';
+      for (const title of [
+        'Aceptación de los términos',
+        'Usuarios y menores de edad',
+        'Contenido creado por los docentes',
+        'Datos personales y privacidad',
+        'Limitación de responsabilidad',
+      ]) {
+        expect(text).toContain(title);
+      }
+      const index = root().querySelector('nav[aria-label="Contenido"] a') as HTMLAnchorElement;
+      expect(index.getAttribute('href')).toBe(`${URLS.terms}#aceptacion`);
+      expect(root().querySelector('#aceptacion')).not.toBeNull();
+    });
+
+    it('registrarse exige aceptar los términos', async () => {
+      await harness.navigateByUrl(URLS.auth.register);
+      const fill = (autocomplete: string, value: string) => {
+        const input = root().querySelector(
+          `input[autocomplete="${autocomplete}"]`,
+        ) as HTMLInputElement;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+      };
+      fill('given-name', 'Elena');
+      fill('family-name', 'Pérez');
+      fill('email', 'elena@colegio.edu');
+      fill('new-password', '12345678');
+      (root().querySelector('button[type="submit"]') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+
+      expect(root().textContent).toContain('Debes aceptar los Términos y Condiciones');
+      expect(TestBed.inject(TeacherAccount).isSignedIn()).toBe(false);
+      const link = root().querySelector('form a') as HTMLAnchorElement;
+      expect(link.getAttribute('href')).toBe(URLS.terms);
     });
   });
 });

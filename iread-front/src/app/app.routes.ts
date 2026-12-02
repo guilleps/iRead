@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { PUBLIC_LINKS, withHeader } from './core/layout/header/nav-links';
+import { Layout } from './core/layout/layout';
 import { PATHS } from './core/routing/app-paths';
 
 /**
@@ -22,6 +24,18 @@ export const routes: Routes = [
   {
     path: PATHS.teacher.root,
     loadChildren: () => import('./features/teacher/teacher.routes'),
+  },
+  {
+    path: PATHS.terms,
+    component: Layout,
+    data: withHeader({ links: PUBLIC_LINKS }),
+    children: [
+      {
+        path: '',
+        title: 'Términos y Condiciones',
+        loadComponent: () => import('./features/legal/terms/terms').then((m) => m.Terms),
+      },
+    ],
   },
   {
     path: '**',

@@ -8,6 +8,7 @@
  * Renombrar una ruta = cambiar un string aquí; el compilador avisa del resto.
  */
 export const PATHS = {
+  terms: 'terms',
   auth: {
     root: 'auth',
     join: 'join',
@@ -47,6 +48,7 @@ const sessionUrl = (storyId: number | string) => `${storiesUrl}/${storyId}/${tea
 
 export const URLS = {
   home: '/',
+  terms: `/${PATHS.terms}`,
   auth: {
     join: `${authUrl}/${auth.join}`,
     login: `${authUrl}/${auth.login}`,

@@ -39,6 +39,50 @@
         [control]="details.controls.accessWord"
       />
     </div>
+
+    <!-- Disponibilidad -->
+    <fieldset class="mt-5">
+      <legend class="form-label">Disponible durante <span class="text-red-600">*</span></legend>
+      <p class="mb-3 text-sm text-gray-500">
+        Desde que inicies la historia, tus estudiantes podrán responderla durante este tiempo
+        (máximo 2 días).
+      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        @for (hours of durationPresets; track hours) {
+          <button
+            type="button"
+            class="cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition"
+            [class]="
+              details.controls.durationHours.value === hours
+                ? 'bg-black text-white ring-black'
+                : 'bg-white text-gray-700 ring-gray-200 hover:ring-gray-400'
+            "
+            [attr.aria-pressed]="details.controls.durationHours.value === hours"
+            (click)="setDuration(hours)"
+          >
+            {{ formatDuration(hours) }}
+          </button>
+        }
+        <label class="ml-1 flex items-center gap-2 text-sm text-gray-600">
+          u otro:
+          <input
+            type="number"
+            class="input-box w-20 py-1.5 text-center"
+            [min]="minDuration"
+            [max]="maxDuration"
+            step="1"
+            aria-label="Horas de disponibilidad"
+            [formControl]="details.controls.durationHours"
+          />
+          horas
+        </label>
+      </div>
+      @if (details.controls.durationHours.invalid) {
+        <p class="mt-2 text-sm font-medium text-red-600" role="alert">
+          Indica entre {{ minDuration }} y {{ maxDuration }} horas (máximo 2 días).
+        </p>
+      }
+    </fieldset>
   </div>
 
   <!-- Editor de la historia -->
@@ -188,7 +232,7 @@
 
       @if (detailsError()) {
         <p class="mt-6 text-right text-sm font-medium text-red-600" role="alert">
-          Completa el título y la palabra de acceso para guardar.
+          Completa el título, la palabra de acceso y la disponibilidad para guardar.
         </p>
       }
       <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
