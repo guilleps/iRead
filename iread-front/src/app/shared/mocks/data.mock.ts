@@ -31,10 +31,6 @@ export const STORIES_MOCK: Story[] = [
   },
 ];
 
-export function findStoryMock(id: number | string): Story | undefined {
-  return STORIES_MOCK.find((story) => story.id === Number(id));
-}
-
 const options = (texts: string[], correctIndex: number) =>
   texts.map((text, i) => ({ text, correct: i === correctIndex }));
 

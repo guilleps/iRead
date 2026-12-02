@@ -1,41 +1,47 @@
-import { Component, inject, input, output } from '@angular/core';
-import { Router } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 /**
- * Flecha "volver". Si recibe `link` navega a esa ruta;
- * si no, emite `pressed` para que el padre decida (ej. retroceder un paso).
+ * Botón "Volver" en forma de pastilla (chevron + texto).
+ * - Con `link`: es un enlace real (<a>), así funciona abrir en otra pestaña, etc.
+ * - Sin `link`: es un <button> que emite `pressed` (ej. retroceder un paso).
  */
 @Component({
   selector: 'app-back-button',
+  imports: [RouterLink, NgTemplateOutlet],
   host: { class: 'inline-block' },
   template: `
-    <button
-      type="button"
-      aria-label="Volver"
-      class="cursor-pointer rounded-full p-2 text-[#333] transition hover:bg-black/5"
-      (click)="onClick()"
-    >
-      <svg class="size-10" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          fill-rule="evenodd"
-          d="M15 8a.5.5 0 0 0-.5-.5H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 8.5H14.5A.5.5 0 0 0 15 8z"
-        />
+    @if (link(); as url) {
+      <a [routerLink]="url" [class]="classes">
+        <ng-container [ngTemplateOutlet]="content" />
+      </a>
+    } @else {
+      <button type="button" [class]="classes" (click)="pressed.emit()">
+        <ng-container [ngTemplateOutlet]="content" />
+      </button>
+    }
+
+    <ng-template #content>
+      <svg
+        class="size-4 transition-transform group-hover:-translate-x-0.5"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke-width="2.5"
+        stroke="currentColor"
+        aria-hidden="true"
+      >
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
       </svg>
-    </button>
+      <span>{{ label() }}</span>
+    </ng-template>
   `,
 })
 export class BackButton {
   readonly link = input<string>();
+  readonly label = input('Volver');
   readonly pressed = output<void>();
 
-  private readonly router = inject(Router);
-
-  protected onClick(): void {
-    const link = this.link();
-    if (link) {
-      this.router.navigateByUrl(link);
-    } else {
-      this.pressed.emit();
-    }
-  }
+  protected readonly classes =
+    'group inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/90 py-2 pr-4 pl-3 text-sm font-semibold text-gray-700 shadow-sm ring-1 ring-black/5 backdrop-blur transition hover:text-black hover:shadow-md hover:ring-black/15 focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:outline-none';
 }
