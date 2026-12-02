@@ -22,6 +22,16 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "ffmpeg-core.*",
+                "input": "node_modules/@ffmpeg/core/dist/esm",
+                "output": "ffmpeg/core"
+              },
+              {
+                "glob": "*.js",
+                "input": "node_modules/@ffmpeg/ffmpeg/dist/esm",
+                "output": "ffmpeg/worker"
               }
             ],
             "styles": [
@@ -66,7 +76,10 @@
               "buildTarget": "iread-front:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"

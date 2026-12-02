@@ -42,3 +42,6 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Medios subidos en local (imágenes y recortes de video del servidor de medios)
+/storage

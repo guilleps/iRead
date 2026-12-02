@@ -5,6 +5,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { StudentSession } from '../../features/student/student-session';
 import { TeacherAccount } from '../auth/teacher-account';
+import { DEFAULT_COVER, StoriesStore } from '../../shared/data/stories.store';
+import { MediaUpload } from '../media/media-upload.service';
 import { ConfirmService } from '../../shared/components/confirm-dialog/confirm.service';
 import { URLS } from './app-paths';
 import { PageTitleStrategy } from './page-title.strategy';
@@ -206,7 +208,7 @@ describe('Rutas de la app', () => {
 
     it('sin cambios, sale sin preguntar', async () => {
       signIn();
-      await harness.navigateByUrl(URLS.teacher.newStory);
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
       await harness.navigateByUrl(URLS.teacher.stories);
       expect(url()).toBe(URLS.teacher.stories);
       expect(TestBed.inject(ConfirmService).request()).toBeNull();
@@ -214,7 +216,7 @@ describe('Rutas de la app', () => {
 
     it('con cambios, pregunta: "Seguir editando" se queda y "Salir" se va', async () => {
       signIn();
-      await harness.navigateByUrl(URLS.teacher.newStory);
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
       typeTitle('Mi historia');
 
       const stay = harness.navigateByUrl(URLS.teacher.stories);
@@ -222,7 +224,7 @@ describe('Rutas de la app', () => {
       expect(confirm.request()?.title).toBe('¿Salir sin guardar?');
       confirm.respond(false);
       await stay;
-      expect(url()).toBe(URLS.teacher.newStory);
+      expect(url()).toBe(URLS.teacher.newStoryWith('images'));
 
       const leave = harness.navigateByUrl(URLS.teacher.dashboard);
       (await waitForConfirm()).respond(true);
@@ -232,22 +234,20 @@ describe('Rutas de la app', () => {
 
     it('datos y editor están en una sola pantalla; Guardar valida los datos', async () => {
       signIn();
-      await harness.navigateByUrl(URLS.teacher.newStory);
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
       expect(root().textContent).toContain('Crea tu historia');
-      expect(root().textContent).toContain('FORMULARIO 1');
+      expect(root().textContent).toContain('Pregunta 1:');
 
-      // Ir a la última página y guardar sin datos: no sale y marca los campos
+      // Guardar sin datos: no sale y marca los campos
       const clickButton = (label: string) =>
         (
           [...root().querySelectorAll('button')].find(
             (b) => b.textContent?.trim() === label,
           ) as HTMLButtonElement
         ).click();
-      for (let i = 0; i < 4; i++) clickButton('Siguiente');
-      await harness.fixture.whenStable();
       clickButton('Guardar');
       await harness.fixture.whenStable();
-      expect(url()).toBe(URLS.teacher.newStory);
+      expect(url()).toBe(URLS.teacher.newStoryWith('images'));
       expect(root().textContent).toContain('Completa el título y la palabra de acceso');
 
       // Con datos válidos, guarda y muestra el enlace directo para compartir
@@ -259,7 +259,14 @@ describe('Rutas de la app', () => {
       accessWord.dispatchEvent(new Event('input'));
       clickButton('Guardar');
       await harness.fixture.whenStable();
+      // Paso final: portada opcional (se omite → imagen por defecto)
+      expect(root().textContent).toContain('Imagen de portada');
+      clickButton('Guardar sin portada');
+      await harness.fixture.whenStable();
       expect(root().textContent).toContain('¡Historia guardada!');
+      expect(TestBed.inject(StoriesStore).findByAccessWord('Arbolrojo123')?.imgPreview).toBe(
+        DEFAULT_COVER,
+      );
       const link = root().querySelector('app-share-story input') as HTMLInputElement;
       expect(link.value).toContain(URLS.student.join('Arbolrojo123'));
 
@@ -273,7 +280,7 @@ describe('Rutas de la app', () => {
 
     it('escribir una pregunta también cuenta como avance', async () => {
       signIn();
-      await harness.navigateByUrl(URLS.teacher.newStory);
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
       const question = root().querySelector('#questionText') as HTMLTextAreaElement;
       question.value = '¿Dónde vivía la protagonista?';
       question.dispatchEvent(new Event('input'));
@@ -313,6 +320,354 @@ describe('Rutas de la app', () => {
       (root().querySelector('button[type="submit"]') as HTMLButtonElement).click();
       await harness.fixture.whenStable();
       expect(url()).toBe(URLS.student.waitingRoom);
+    });
+  });
+
+  describe('tipos de historia', () => {
+    it('al crear, se elige entre imágenes, videos y una tercera opción próximamente', async () => {
+      signIn();
+      await harness.navigateByUrl(URLS.teacher.newStory);
+      expect(root().textContent).toContain('¿Cómo quieres crear tu historia?');
+      const links = [...root().querySelectorAll('a')].map((a) => a.getAttribute('href'));
+      expect(links).toContain(URLS.teacher.newStoryWith('images'));
+      expect(links).toContain(URLS.teacher.newStoryWith('videos'));
+      expect(root().querySelector('[aria-disabled="true"]')?.textContent).toContain('Próximamente');
+    });
+
+    it('el editor con imágenes muestra la zona para subir la imagen de cada pregunta', async () => {
+      signIn();
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
+      expect(root().textContent).toContain('Con imágenes');
+      expect(root().querySelector('h2')?.textContent?.trim()).toBe('Imagen');
+      expect(root().querySelector('app-image-slot app-file-drop')).not.toBeNull();
+    });
+
+    it('el editor con videos permite subir un clip o recortar de un video completo', async () => {
+      signIn();
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('videos'));
+      expect(root().textContent).toContain('Con videos');
+      expect(root().querySelector('h2')?.textContent?.trim()).toBe('Video');
+      const tabs = [...root().querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
+      expect(tabs).toEqual(['Subir clip', 'Recortar de un video']);
+
+      (root().querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      expect(root().textContent).toContain('Elige el video completo de la historia');
+    });
+
+    it('la historia guardada conserva sus preguntas y el estudiante las ve', async () => {
+      const stories = TestBed.inject(StoriesStore);
+      stories.add({
+        title: 'Historia en video',
+        accessWord: 'VideoClase2024',
+        mode: 'videos',
+        questions: [
+          {
+            media: { kind: 'image', url: 'assets/second.png' },
+            questionText: '¿Qué color tenía la casa?',
+            options: [
+              { text: 'Roja', correct: true },
+              { text: 'Azul', correct: false },
+            ],
+            vocabulary: [{ word: '', meaning: '' }],
+          },
+        ],
+      });
+      expect(stories.findByAccessWord('videoclase2024')?.questions?.[0].vocabulary).toEqual([]);
+
+      const session = TestBed.inject(StudentSession);
+      session.accessWord.set('VideoClase2024');
+      session.name.set('Luis');
+      await harness.navigateByUrl(URLS.student.quiz);
+      expect(root().textContent).toContain('¿Qué color tenía la casa?');
+      expect(root().textContent).toContain('Pregunta 1 de 1');
+    });
+  });
+
+  describe('cantidad de preguntas flexible', () => {
+    const buttonByText = (text: string) =>
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as
+        HTMLButtonElement | undefined;
+    const questionTabs = () =>
+      root().querySelectorAll('nav[aria-label="Preguntas"] [aria-label^="Pregunta "]');
+
+    it('empieza con 2 preguntas, se pueden agregar y nunca bajar de 2', async () => {
+      signIn();
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
+      expect(questionTabs().length).toBe(2);
+      expect(buttonByText('Eliminar pregunta 1')?.disabled).toBe(true);
+
+      (root().querySelector('button[aria-label="Agregar pregunta"]') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      expect(questionTabs().length).toBe(3);
+      expect(root().textContent).toContain('3 de 3');
+
+      // Una pregunta vacía se elimina sin preguntar
+      buttonByText('Eliminar pregunta 3')!.click();
+      await harness.fixture.whenStable();
+      expect(questionTabs().length).toBe(2);
+      expect(buttonByText('Eliminar pregunta 2')?.disabled).toBe(true);
+    });
+
+    it('eliminar una pregunta con contenido pide confirmación', async () => {
+      signIn();
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
+      (root().querySelector('button[aria-label="Agregar pregunta"]') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      const question = root().querySelector('#questionText') as HTMLTextAreaElement;
+      question.value = 'Pregunta con texto';
+      question.dispatchEvent(new Event('input'));
+
+      buttonByText('Eliminar pregunta 3')!.click();
+      const confirm = TestBed.inject(ConfirmService);
+      for (let i = 0; i < 50 && !confirm.request(); i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      expect(confirm.request()?.title).toBe('¿Eliminar la pregunta 3?');
+      confirm.respond(true);
+      await harness.fixture.whenStable();
+      expect(questionTabs().length).toBe(2);
+    });
+
+    it('el puntaje del estudiante es sobre 20 sin importar la cantidad de preguntas', async () => {
+      const option = (text: string, correct: boolean) => ({ text, correct });
+      const question = (text: string) => ({
+        media: null,
+        questionText: text,
+        options: [option('Sí', true), option('No', false)],
+        vocabulary: [],
+      });
+      TestBed.inject(StoriesStore).add({
+        title: 'Tres preguntas',
+        accessWord: 'TresPreguntas1',
+        questions: [question('P1'), question('P2'), question('P3')],
+      });
+      const session = TestBed.inject(StudentSession);
+      session.accessWord.set('TresPreguntas1');
+      session.name.set('Ana');
+      await harness.navigateByUrl(URLS.student.quiz);
+
+      for (let i = 0; i < 3; i++) {
+        buttonByText('Sí')!.click();
+        await harness.fixture.whenStable();
+        buttonByText(i < 2 ? 'Siguiente' : 'FINALIZAR')!.click();
+        await harness.fixture.whenStable();
+      }
+      expect(root().textContent).toContain('Tu puntaje: 20/20 Puntos');
+      expect(root().textContent).toContain('Total de preguntas formuladas: 3');
+    });
+  });
+
+  describe('cantidad de respuestas flexible', () => {
+    const optionInputs = () => root().querySelectorAll('input[id^="option-"]');
+    const addAnswer = () =>
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Respuesta') as
+        HTMLButtonElement | undefined;
+    const removeAnswer = (n: number) =>
+      root().querySelector(`button[aria-label="Quitar respuesta R${n}"]`) as HTMLButtonElement;
+
+    it('permite entre 2 y 10 respuestas por pregunta', async () => {
+      signIn();
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
+      expect(optionInputs().length).toBe(4);
+
+      while (addAnswer()) {
+        addAnswer()!.click();
+        await harness.fixture.whenStable();
+      }
+      expect(optionInputs().length).toBe(10);
+      expect(root().textContent).toContain('Máximo 10 respuestas');
+
+      while (!removeAnswer(1).disabled) {
+        removeAnswer(1).click();
+        await harness.fixture.whenStable();
+      }
+      expect(optionInputs().length).toBe(2);
+      expect(removeAnswer(2).disabled).toBe(true);
+    });
+
+    it('al quitar la respuesta correcta, la primera pasa a ser la correcta', async () => {
+      signIn();
+      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
+      const radios = () =>
+        [...root().querySelectorAll('input[type="radio"][name^="correct-"]')] as HTMLInputElement[];
+
+      radios()[2].click(); // R3 correcta
+      await harness.fixture.whenStable();
+      removeAnswer(3).click();
+      await harness.fixture.whenStable();
+
+      expect(optionInputs().length).toBe(3);
+      expect(radios().map((r) => r.checked)).toEqual([true, false, false]);
+    });
+  });
+
+  describe('editar y eliminar historias', () => {
+    const waitForConfirm = async () => {
+      const confirm = TestBed.inject(ConfirmService);
+      for (let i = 0; i < 50 && !confirm.request(); i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      return confirm;
+    };
+    const buttonByText = (text: string) =>
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as
+        HTMLButtonElement | undefined;
+
+    it('"Mis historias" tiene editar y eliminar en cada tarjeta', async () => {
+      signIn();
+      await harness.navigateByUrl(URLS.teacher.stories);
+      const edit = root().querySelector(
+        'a[aria-label="Editar Risitos de Oro en el Bosque"]',
+      ) as HTMLAnchorElement;
+      expect(edit.getAttribute('href')).toBe(URLS.teacher.editStory(1));
+
+      (
+        root().querySelector(
+          'button[aria-label="Eliminar Risitos de Oro en el Bosque"]',
+        ) as HTMLButtonElement
+      ).click();
+      const confirm = await waitForConfirm();
+      expect(confirm.request()?.title).toBe('¿Eliminar esta historia?');
+      confirm.respond(true);
+      await harness.fixture.whenStable();
+      expect(TestBed.inject(StoriesStore).find(1)).toBeUndefined();
+      expect(root().textContent).not.toContain('Risitos de Oro en el Bosque');
+    });
+
+    it('editar precarga la historia, guarda los cambios y conserva su portada', async () => {
+      signIn();
+      const stories = TestBed.inject(StoriesStore);
+      const story = stories.add({
+        title: 'Historia original',
+        accessWord: 'Original1234',
+        mode: 'images',
+        cover: 'assets/fifth.png',
+        questions: [
+          {
+            media: null,
+            questionText: '¿Pregunta original?',
+            options: [
+              { text: 'A', correct: true },
+              { text: 'B', correct: false },
+            ],
+            vocabulary: [],
+          },
+          {
+            media: null,
+            questionText: 'Segunda',
+            options: [
+              { text: 'C', correct: true },
+              { text: 'D', correct: false },
+            ],
+            vocabulary: [],
+          },
+        ],
+      });
+
+      await harness.navigateByUrl(URLS.teacher.editStory(story.id));
+      expect(root().textContent).toContain('Editar historia');
+      expect(root().textContent).not.toContain('Cambiar tipo');
+      expect((root().querySelector('#questionText') as HTMLTextAreaElement).value).toBe(
+        '¿Pregunta original?',
+      );
+
+      // Sin cambios, se puede salir sin aviso
+      await harness.navigateByUrl(URLS.teacher.stories);
+      expect(url()).toBe(URLS.teacher.stories);
+
+      await harness.navigateByUrl(URLS.teacher.editStory(story.id));
+      const title = root().querySelector(
+        'input[placeholder="Ingresa un título creativo"]',
+      ) as HTMLInputElement;
+      title.value = 'Historia editada';
+      title.dispatchEvent(new Event('input'));
+      buttonByText('Guardar')!.click();
+      await harness.fixture.whenStable();
+      buttonByText('Guardar historia')!.click(); // ya tiene portada
+      await harness.fixture.whenStable();
+
+      expect(root().textContent).toContain('¡Historia actualizada!');
+      const updated = stories.find(story.id)!;
+      expect(updated.title).toBe('Historia editada');
+      expect(updated.imgPreview).toBe('assets/fifth.png');
+      expect(updated.questions?.length).toBe(2);
+      expect(stories.stories().length).toBe(4); // no se duplicó
+    });
+  });
+
+  describe('archivos al editar', () => {
+    const editWithOriginalMedia = async () => {
+      signIn();
+      const stories = TestBed.inject(StoriesStore);
+      const question = (text: string, media: string | null) => ({
+        media: media ? { kind: 'image' as const, url: media } : null,
+        questionText: text,
+        options: [
+          { text: 'A', correct: true },
+          { text: 'B', correct: false },
+        ],
+        vocabulary: [],
+      });
+      const story = stories.add({
+        title: 'Con archivos',
+        accessWord: 'ConArchivos1',
+        mode: 'images',
+        questions: [
+          question('P1', null),
+          question('P2', null),
+          question('P3', '/media/files/orig.jpg'),
+        ],
+      });
+      const remove = vi.spyOn(TestBed.inject(MediaUpload), 'remove').mockImplementation(() => {});
+      await harness.navigateByUrl(URLS.teacher.editStory(story.id));
+
+      // Ir a la pregunta 3 y eliminarla (tiene imagen original)
+      (
+        root().querySelector(
+          'nav[aria-label="Preguntas"] [aria-label^="Pregunta 3"]',
+        ) as HTMLButtonElement
+      ).click();
+      await harness.fixture.whenStable();
+      (
+        [...root().querySelectorAll('button')].find(
+          (b) => b.textContent?.trim() === 'Eliminar pregunta 3',
+        ) as HTMLButtonElement
+      ).click();
+      const confirm = TestBed.inject(ConfirmService);
+      for (let i = 0; i < 50 && !confirm.request(); i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      confirm.respond(true);
+      await harness.fixture.whenStable();
+      return { remove, confirm };
+    };
+
+    it('si se descarta la edición, el archivo original NO se borra', async () => {
+      const { remove, confirm } = await editWithOriginalMedia();
+      const leave = harness.navigateByUrl(URLS.teacher.stories);
+      for (let i = 0; i < 50 && !confirm.request(); i++) {
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      confirm.respond(true); // salir sin guardar
+      await leave;
+      expect(url()).toBe(URLS.teacher.stories);
+      expect(remove).not.toHaveBeenCalledWith('/media/files/orig.jpg');
+    });
+
+    it('al guardar, el archivo original quitado sí se borra', async () => {
+      const { remove } = await editWithOriginalMedia();
+      const click = (text: string) =>
+        (
+          [...root().querySelectorAll('button')].find(
+            (b) => b.textContent?.trim() === text,
+          ) as HTMLButtonElement
+        ).click();
+      click('Guardar');
+      await harness.fixture.whenStable();
+      click('Guardar sin portada');
+      await harness.fixture.whenStable();
+      expect(remove).toHaveBeenCalledWith('/media/files/orig.jpg');
     });
   });
 });

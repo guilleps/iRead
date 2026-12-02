@@ -28,7 +28,10 @@ export const PATHS = {
     profile: 'profile',
     stories: 'stories',
     newStory: 'new',
+    images: 'images',
+    videos: 'videos',
     storyId: 'storyId',
+    edit: 'edit',
     session: 'session',
     live: 'live',
     loading: 'loading',
@@ -60,7 +63,12 @@ export const URLS = {
     dashboard: `/${teacher.root}/${teacher.dashboard}`,
     profile: `/${teacher.root}/${teacher.profile}`,
     stories: storiesUrl,
+    /** Elegir el tipo de historia. */
     newStory: `${storiesUrl}/${teacher.newStory}`,
+    /** Editor de una historia nueva del tipo indicado. */
+    newStoryWith: (mode: 'images' | 'videos') =>
+      `${storiesUrl}/${teacher.newStory}/${mode === 'images' ? teacher.images : teacher.videos}`,
+    editStory: (storyId: number | string) => `${storiesUrl}/${storyId}/${teacher.edit}`,
     session: sessionUrl,
     sessionLive: (storyId: number | string) => `${sessionUrl(storyId)}/${teacher.live}`,
     sessionLoading: (storyId: number | string) => `${sessionUrl(storyId)}/${teacher.loading}`,

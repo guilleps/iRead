@@ -1,3 +1,12 @@
+/** Cómo se cuenta la historia: con una imagen o un video por pregunta. */
+export type StoryMode = 'images' | 'videos';
+
+export interface StoryMedia {
+  kind: 'image' | 'video';
+  /** URL servida por el servidor de medios (o un asset estático). */
+  url: string;
+}
+
 export interface Story {
   id: number;
   title: string;
@@ -5,6 +14,9 @@ export interface Story {
   dateCreation: string;
   imgPreview: string;
   active: boolean;
+  mode?: StoryMode;
+  /** Preguntas creadas en el editor (las historias de ejemplo no las tienen). */
+  questions?: QuizQuestion[];
 }
 
 export interface QuizOption {
@@ -18,8 +30,8 @@ export interface VocabularyEntry {
 }
 
 export interface QuizQuestion {
-  /** Imagen (lienzo) asociada a la pregunta. */
-  canvas: string;
+  /** Imagen o clip de video que muestra esta parte de la historia. */
+  media: StoryMedia | null;
   questionText: string;
   options: QuizOption[];
   vocabulary: VocabularyEntry[];
