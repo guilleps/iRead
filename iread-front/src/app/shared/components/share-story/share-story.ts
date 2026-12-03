@@ -3,6 +3,9 @@ import { Component, computed, DestroyRef, effect, inject, input, signal } from '
 import { URLS } from '../../../core/routing/app-paths';
 import { Story } from '../../models/story.model';
 
+/** Lo único que hace falta para compartir una historia. */
+export type ShareableStory = Pick<Story, 'title' | 'accessWord'>;
+
 /**
  * Panel para compartir una historia con los estudiantes:
  * enlace directo (solo ingresan su nombre), botón copiar, código QR descargable
@@ -73,7 +76,7 @@ import { Story } from '../../models/story.model';
   `,
 })
 export class ShareStory {
-  readonly story = input.required<Story>();
+  readonly story = input.required<ShareableStory>();
 
   private readonly origin = inject(DOCUMENT).location.origin;
   private resetTimer?: ReturnType<typeof setTimeout>;

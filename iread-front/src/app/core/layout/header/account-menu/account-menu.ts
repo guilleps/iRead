@@ -21,7 +21,7 @@ import { URLS } from '../../../routing/app-paths';
       [attr.aria-expanded]="open()"
       (click)="open.update((v) => !v)"
     >
-      <app-avatar [name]="account.fullName()" [photo]="account.profile()?.photo ?? null" />
+      <app-avatar [name]="account.fullName()" [photo]="account.profile()?.photoUrl ?? null" />
       <span class="hidden max-w-48 truncate text-lg font-semibold sm:block">
         {{ account.fullName() }}
       </span>

@@ -81,6 +81,8 @@ export class FormField {
   readonly type = input<'text' | 'email' | 'password'>('text');
   readonly placeholder = input('');
   readonly autocomplete = input<string>();
+  /** Mensajes propios por clave de error (ej. `{ pattern: 'Incluye un número' }`). */
+  readonly messages = input<Record<string, string>>({});
 
   protected readonly id = `form-field-${nextId++}`;
   protected readonly revealed = signal(false);
@@ -99,11 +101,18 @@ export class FormField {
   private messageFor(control: FormControl): string | null {
     if (!control.touched || !control.errors) return null;
     const errors = control.errors;
+    if (errors['server']) return errors['server'];
+    const custom = Object.keys(errors).find((key) => this.messages()[key]);
+    if (custom) return this.messages()[custom];
     if (errors['required']) return 'Este campo es obligatorio';
     if (errors['email']) return 'Ingresa un correo válido';
     if (errors['minlength']) {
       return `Debe tener al menos ${errors['minlength'].requiredLength} caracteres`;
     }
+    if (errors['maxlength']) {
+      return `Debe tener como máximo ${errors['maxlength'].requiredLength} caracteres`;
+    }
+    if (errors['pattern']) return 'El formato no es válido';
     return 'Valor no válido';
   }
 }

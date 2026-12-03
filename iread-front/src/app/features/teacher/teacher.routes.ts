@@ -5,7 +5,7 @@ import { Layout } from '../../core/layout/layout';
 import { PATHS } from '../../core/routing/app-paths';
 import { pendingChangesGuard } from '../../shared/guards/pending-changes.guard';
 import { StoryMode } from '../../shared/models/story.model';
-import { storyResolver } from './session/story.resolver';
+import { storyResolver, storyResultsResolver } from './session/story.resolver';
 
 const { teacher } = PATHS;
 
@@ -79,9 +79,11 @@ export default [
 
       // Sesión en vivo de una historia.
       // Ruta sin componente: los hijos reciben `story` resuelta como input.
+      // Se vuelve a pedir en cada paso (iniciar → en curso → resultados) porque su estado cambia.
       {
         path: `${teacher.stories}/:${teacher.storyId}/${teacher.session}`,
         resolve: { story: storyResolver },
+        runGuardsAndResolvers: 'always',
         children: [
           {
             path: '',
@@ -104,6 +106,7 @@ export default [
           {
             path: teacher.results,
             title: 'Resultados',
+            resolve: { results: storyResultsResolver },
             loadComponent: () =>
               import('./session/session-results/session-results').then((m) => m.SessionResults),
           },
