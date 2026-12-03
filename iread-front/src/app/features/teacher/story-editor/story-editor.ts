@@ -9,8 +9,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormsModule, NonNullableFormBuilder, Validators } from '@angular/forms';
+import {
+  FormsModule,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { ApiError, errorMessage } from '../../../core/api/api-error';
 import { MediaUpload } from '../../../core/media/media-upload.service';
 import { URLS } from '../../../core/routing/app-paths';
 import { ActionButton } from '../../../shared/components/action-button/action-button';
@@ -18,9 +24,22 @@ import { ConfirmService } from '../../../shared/components/confirm-dialog/confir
 import { Dialog } from '../../../shared/components/dialog/dialog';
 import { FormField } from '../../../shared/components/form-field/form-field';
 import { ShareStory } from '../../../shared/components/share-story/share-story';
-import { DEFAULT_COVER, StoriesStore, storyMediaUrls } from '../../../shared/data/stories.store';
 import { HasPendingChanges, warnBeforeUnload } from '../../../shared/guards/pending-changes.guard';
-import { QuizQuestion, Story, StoryMedia, StoryMode } from '../../../shared/models/story.model';
+import {
+  DEFAULT_COVER,
+  QuizQuestion,
+  Story,
+  StoryMedia,
+  StoryMode,
+} from '../../../shared/models/story.model';
+import {
+  DEFAULT_DURATION_HOURS,
+  DURATION_PRESETS,
+  formatDuration,
+  MAX_DURATION_HOURS,
+  MIN_DURATION_HOURS,
+} from '../../../shared/utils/availability';
+import { StoriesStore } from '../data/stories.store';
 import { ImageSlot } from './image-slot/image-slot';
 import { VideoSlot } from './video-slot/video-slot';
 
@@ -31,6 +50,10 @@ export const MAX_QUESTIONS = 20;
 /** Cada pregunta tiene entre 2 y 10 respuestas. */
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 10;
+/** Mismos límites que `StoryRequest` del backend. */
+export const MAX_TITLE = 60;
+export const MIN_ACCESS_WORD = 5;
+export const MAX_ACCESS_WORD = 30;
 
 const emptyQuestion = (): QuizQuestion => ({
   media: null,
@@ -51,19 +74,27 @@ const hasText = (value: string) => value.trim().length > 0;
 const hasContent = (q: QuizQuestion) =>
   !!q.media || hasText(q.questionText) || q.options.some((o) => hasText(o.text));
 
+/** Lista para guardar: pregunta escrita, todas sus respuestas escritas y una correcta. */
+const isComplete = (q: QuizQuestion) =>
+  hasText(q.questionText) &&
+  q.options.every((o) => hasText(o.text)) &&
+  q.options.filter((o) => o.correct).length === 1;
+
 /**
  * Crear o editar una historia en una sola pantalla:
  * arriba los datos (título y palabra de acceso), abajo, por cada pregunta,
  * su imagen o video (según el tipo) + la pregunta y sus respuestas.
  * Al guardar se elige (opcionalmente) la imagen de portada.
  *
- * Archivos: lo subido en esta sesión se borra si se descarta; lo que ya tenía
- * la historia solo se borra al guardar (así cancelar una edición no rompe nada).
+ * Archivos: lo subido en esta sesión y descartado (reemplazado, quitado o sin guardar)
+ * se borra en el backend. Lo que ya tenía la historia lo limpia el backend al guardarla
+ * (así cancelar una edición no rompe nada).
  */
 @Component({
   selector: 'app-story-editor',
   imports: [
     FormsModule,
+    ReactiveFormsModule,
     RouterLink,
     FormField,
     Dialog,
@@ -101,10 +132,29 @@ export class StoryEditor implements HasPendingChanges, OnInit {
 
   /** Datos de la historia (sección superior). */
   protected readonly details = inject(NonNullableFormBuilder).group({
-    title: ['', Validators.required],
-    accessWord: ['', [Validators.required, Validators.minLength(10)]],
+    title: ['', [Validators.required, Validators.maxLength(MAX_TITLE)]],
+    accessWord: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(MIN_ACCESS_WORD),
+        Validators.maxLength(MAX_ACCESS_WORD),
+      ],
+    ],
+    /** Horas que la historia queda abierta desde que se inicia (máx. 2 días). */
+    durationHours: [
+      DEFAULT_DURATION_HOURS,
+      [Validators.required, Validators.min(MIN_DURATION_HOURS), Validators.max(MAX_DURATION_HOURS)],
+    ],
   });
+  protected readonly durationPresets = DURATION_PRESETS;
+  protected readonly formatDuration = formatDuration;
+  protected readonly minDuration = MIN_DURATION_HOURS;
+  protected readonly maxDuration = MAX_DURATION_HOURS;
 
+  protected readonly maxTitle = MAX_TITLE;
+  protected readonly minAccessWord = MIN_ACCESS_WORD;
+  protected readonly maxAccessWord = MAX_ACCESS_WORD;
   protected readonly minQuestions = MIN_QUESTIONS;
   protected readonly maxQuestions = MAX_QUESTIONS;
   protected readonly minOptions = MIN_OPTIONS;
@@ -118,27 +168,22 @@ export class StoryEditor implements HasPendingChanges, OnInit {
   protected readonly page = signal(1);
   protected readonly current = computed(() => this.questions()[this.page() - 1]);
   protected readonly detailsError = signal(false);
+  /** Pregunta incompleta que impide guardar (número, desde 1). */
+  protected readonly incompleteQuestion = signal<number | null>(null);
 
   /** Portada opcional (null = imagen por defecto). Se elige al guardar. */
-  protected readonly cover = signal<string | null>(null);
-  protected readonly coverMedia = computed<StoryMedia | null>(() => {
-    const url = this.cover();
-    return url ? { kind: 'image', url } : null;
-  });
+  protected readonly cover = signal<StoryMedia | null>(null);
   protected readonly defaultCover = DEFAULT_COVER;
   protected readonly coverDialogOpen = signal(false);
   protected readonly coverBusy = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal<string[] | null>(null);
 
   /** Historia ya guardada: se muestra el diálogo para compartirla. */
   protected readonly savedStory = signal<Story | null>(null);
 
-  // --- Seguimiento de archivos ------------------------------------------------
-  /** Archivos que ya tenía la historia al abrir el editor. */
-  private readonly originalUrls = new Set<string>();
-  /** Archivos subidos en esta sesión (se borran si no se guarda). */
-  private readonly uploadedUrls = new Set<string>();
-  /** Archivos originales reemplazados o quitados (se borran al guardar). */
-  private readonly urlsToDelete = new Set<string>();
+  /** Archivos subidos en esta sesión y aún no guardados en la historia (por id). */
+  private readonly uploadedIds = new Set<number>();
   /** Estado inicial, para saber si hay cambios sin guardar. */
   private initialSnapshot = '';
 
@@ -146,19 +191,22 @@ export class StoryEditor implements HasPendingChanges, OnInit {
     warnBeforeUnload(() => this.hasPendingChanges());
     inject(DestroyRef).onDestroy(() => {
       // Se salió sin guardar: lo subido en esta sesión queda huérfano.
-      if (!this.savedStory()) this.uploadedUrls.forEach((url) => this.uploader.remove(url));
+      if (!this.savedStory()) this.uploadedIds.forEach((id) => this.uploader.remove(id));
     });
   }
 
   ngOnInit(): void {
     const story = this.story();
     if (story) {
-      this.details.reset({ title: story.title, accessWord: story.accessWord });
-      if (story.questions?.length) {
+      this.details.reset({
+        title: story.title,
+        accessWord: story.accessWord,
+        durationHours: story.durationHours,
+      });
+      if (story.questions.length) {
         this.questions.set(structuredClone(story.questions));
       }
-      this.cover.set(story.imgPreview === DEFAULT_COVER ? null : story.imgPreview);
-      storyMediaUrls(story).forEach((url) => this.originalUrls.add(url));
+      this.cover.set(story.cover);
     }
     this.initialSnapshot = this.snapshot();
   }
@@ -195,15 +243,15 @@ export class StoryEditor implements HasPendingChanges, OnInit {
       return;
     }
 
-    if (question.media) this.discardMedia(question.media.url);
+    if (question.media) this.discardMedia(question.media);
     this.questions.update((list) => list.filter((_, i) => i !== index));
     this.page.set(Math.min(index + 1, this.total()));
   }
 
   protected setMedia(media: StoryMedia | null): void {
-    const previous = this.current().media?.url ?? null;
+    const previous = this.current().media;
     this.current().media = media;
-    this.trackMedia(previous, media?.url ?? null);
+    this.trackMedia(previous, media);
   }
 
   protected setCorrect(optionIndex: number): void {
@@ -233,7 +281,7 @@ export class StoryEditor implements HasPendingChanges, OnInit {
 
   // --- Guardar ----------------------------------------------------------------
 
-  /** Valida los datos y abre el paso de portada (opcional). */
+  /** Valida los datos y las preguntas y abre el paso de portada (opcional). */
   protected save(): void {
     if (this.details.invalid) {
       this.details.markAllAsTouched();
@@ -242,34 +290,60 @@ export class StoryEditor implements HasPendingChanges, OnInit {
       return;
     }
     this.detailsError.set(false);
+
+    const incomplete = this.questions().findIndex((q) => !isComplete(q));
+    if (incomplete >= 0) {
+      this.page.set(incomplete + 1);
+      this.incompleteQuestion.set(incomplete + 1);
+      return;
+    }
+    this.incompleteQuestion.set(null);
+    this.saveError.set(null);
     this.coverDialogOpen.set(true);
+  }
+
+  protected setDuration(hours: number): void {
+    const control = this.details.controls.durationHours;
+    control.setValue(hours);
+    control.markAsDirty();
   }
 
   protected setCover(media: StoryMedia | null): void {
     const previous = this.cover();
-    this.cover.set(media?.url ?? null);
-    this.trackMedia(previous, media?.url ?? null);
+    this.cover.set(media);
+    this.trackMedia(previous, media);
   }
 
   /** Guarda la historia (nueva o editada) con la portada elegida o la por defecto. */
-  protected confirmSave(): void {
-    // TODO: crear/actualizar la historia en el backend (StoriesService).
-    const { title, accessWord } = this.details.getRawValue();
-    const data = {
+  protected async confirmSave(): Promise<void> {
+    const { title, accessWord, durationHours } = this.details.getRawValue();
+    const draft = {
       title,
       accessWord,
+      durationHours: Number(durationHours),
       mode: this.mode(),
-      questions: this.questions(),
       cover: this.cover(),
+      questions: this.questions(),
     };
     const editing = this.story();
-    const saved = editing ? this.stories.update(editing.id, data) : this.stories.add(data);
 
-    this.urlsToDelete.forEach((url) => this.uploader.remove(url));
-    this.urlsToDelete.clear();
-    this.uploadedUrls.clear();
-    this.coverDialogOpen.set(false);
-    this.savedStory.set(saved);
+    this.saving.set(true);
+    this.saveError.set(null);
+    try {
+      const saved = editing
+        ? await this.stories.update(editing.id, draft)
+        : await this.stories.create(draft);
+      // Ya son parte de la historia: no se descartan al salir.
+      this.uploadedIds.clear();
+      this.coverDialogOpen.set(false);
+      this.savedStory.set(saved);
+    } catch (error) {
+      // 409: palabra de acceso en uso, o la historia está en curso / ya tiene respuestas.
+      const fields = error instanceof ApiError ? error.fieldMessages : [];
+      this.saveError.set(fields.length ? fields : [errorMessage(error)]);
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   protected goTo(url: string): void {
@@ -283,20 +357,18 @@ export class StoryEditor implements HasPendingChanges, OnInit {
 
   // --- Archivos ---------------------------------------------------------------
 
-  private trackMedia(previous: string | null, next: string | null): void {
-    if (next && !this.originalUrls.has(next)) this.uploadedUrls.add(next);
-    if (previous && previous !== next) this.discardMedia(previous);
+  /** `next` siempre viene de una subida recién hecha (o es null al quitar). */
+  private trackMedia(previous: StoryMedia | null, next: StoryMedia | null): void {
+    if (next) this.uploadedIds.add(next.id);
+    if (previous && previous.id !== next?.id) this.discardMedia(previous);
   }
 
-  private discardMedia(url: string): void {
-    if (this.uploadedUrls.delete(url)) {
-      this.uploader.remove(url); // nunca se guardó: se borra ya
-    } else if (this.originalUrls.has(url)) {
-      this.urlsToDelete.add(url); // era de la historia: se borra al guardar
-    }
+  /** Lo subido en esta sesión se borra ya; lo que era de la historia lo limpia el backend al guardar. */
+  private discardMedia(media: StoryMedia): void {
+    if (this.uploadedIds.delete(media.id)) this.uploader.remove(media.id);
   }
 
   private snapshot(): string {
-    return JSON.stringify({ questions: this.questions(), cover: this.cover() });
+    return JSON.stringify({ questions: this.questions(), cover: this.cover()?.id ?? null });
   }
 }

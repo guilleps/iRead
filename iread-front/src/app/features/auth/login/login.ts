@@ -1,10 +1,15 @@
-import { Component, inject } from '@angular/core';
-import { URLS } from '../../../core/routing/app-paths';
+import { Component, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { errorMessage } from '../../../core/api/api-error';
 import { TeacherAccount } from '../../../core/auth/teacher-account';
+import { URLS } from '../../../core/routing/app-paths';
 import { CardPage } from '../../../shared/components/card-page/card-page';
 import { FormField } from '../../../shared/components/form-field/form-field';
+
+/** Solo se vuelve a rutas internas del panel docente (evita redirecciones abiertas). */
+const safeReturnUrl = (url: string | undefined) =>
+  url?.startsWith('/teacher/') ? url : URLS.teacher.dashboard;
 
 @Component({
   selector: 'app-login',
@@ -30,7 +35,21 @@ import { FormField } from '../../../shared/components/form-field/form-field';
           [control]="form.controls.password"
         />
 
-        <button type="submit" class="btn btn-black btn-block mt-3">Ingresar</button>
+        @if (error(); as message) {
+          <p class="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">
+            {{ message }}
+          </p>
+        }
+
+        <button type="submit" class="btn btn-black btn-block mt-3" [disabled]="submitting()">
+          {{ submitting() ? 'Ingresando…' : 'Ingresar' }}
+        </button>
+        <p class="text-center text-sm text-gray-500">
+          ¿No te llegó el correo de confirmación?
+          <a [routerLink]="urls.auth.confirm" class="font-semibold text-brand-blue hover:underline"
+            >Reenviar enlace</a
+          >
+        </p>
       </form>
 
       <div class="divider-text my-8">¿No tienes cuenta?</div>
@@ -41,21 +60,35 @@ import { FormField } from '../../../shared/components/form-field/form-field';
 export class Login {
   protected readonly urls = URLS;
 
+  /** `?returnUrl=` que deja el guard o el interceptor al pedir iniciar sesión. */
+  readonly returnUrl = input<string>();
+
   private readonly router = inject(Router);
   private readonly account = inject(TeacherAccount);
+
+  protected readonly submitting = signal(false);
+  protected readonly error = signal<string | null>(null);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
 
-  protected submit(): void {
+  protected async submit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-    // TODO: autenticar contra el backend (AuthService) y guardar el token.
-    this.account.signIn(this.form.controls.email.value);
-    this.router.navigateByUrl(URLS.teacher.dashboard);
+    this.submitting.set(true);
+    this.error.set(null);
+    try {
+      // 401: credenciales incorrectas o correo sin confirmar · 429: demasiados intentos.
+      await this.account.signIn(this.form.getRawValue());
+      await this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    } finally {
+      this.submitting.set(false);
+    }
   }
 }

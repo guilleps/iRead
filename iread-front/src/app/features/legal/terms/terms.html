@@ -1,0 +1,54 @@
+<section class="flex-1 bg-surface-light px-4 py-10 md:px-10">
+  <div class="mx-auto max-w-6xl">
+    <header class="mb-8">
+      <p class="text-sm font-semibold tracking-wide text-brand-orange uppercase">Legal</p>
+      <h1 class="mt-1 text-3xl font-bold text-brand-blue md:text-4xl">Términos y Condiciones</h1>
+      <p class="mt-2 text-gray-500">Última actualización: {{ lastUpdated | date: 'dd/MM/yyyy' }}</p>
+    </header>
+
+    <div class="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <!-- Índice -->
+      <nav aria-label="Contenido" class="lg:sticky lg:top-6 lg:self-start">
+        <p class="mb-3 text-sm font-semibold text-gray-700">Contenido</p>
+        <ol class="space-y-1 text-sm">
+          @for (section of sections; track section.id; let i = $index) {
+            <li>
+              <a
+                [routerLink]="[]"
+                [fragment]="section.id"
+                class="flex gap-2 rounded-lg px-2 py-1.5 text-gray-600 transition hover:bg-white hover:text-black"
+              >
+                <span class="w-5 shrink-0 text-right text-gray-400">{{ i + 1 }}.</span>
+                {{ section.title }}
+              </a>
+            </li>
+          }
+        </ol>
+      </nav>
+
+      <!-- Texto -->
+      <article
+        class="space-y-10 rounded-2xl bg-white p-6 leading-relaxed text-gray-700 ring-1 ring-black/5 md:p-10"
+      >
+        @for (section of sections; track section.id; let i = $index) {
+          <section [id]="section.id" class="scroll-mt-6">
+            <h2 class="mb-3 text-xl font-bold text-gray-900">{{ i + 1 }}. {{ section.title }}</h2>
+            <div class="space-y-3">
+              @for (block of section.blocks; track $index) {
+                @if (isList(block)) {
+                  <ul class="list-disc space-y-1.5 pl-6 marker:text-brand-orange">
+                    @for (item of block; track $index) {
+                      <li>{{ item }}</li>
+                    }
+                  </ul>
+                } @else {
+                  <p>{{ block }}</p>
+                }
+              }
+            </div>
+          </section>
+        }
+      </article>
+    </div>
+  </div>
+</section>

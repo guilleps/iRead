@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { errorMessage } from '../../../../core/api/api-error';
 import { ACCEPTED_VIDEO_TYPES, MediaUpload } from '../../../../core/media/media-upload.service';
 import { VideoTrimmer } from '../../../../core/media/video-trimmer.service';
 import { FileDrop } from '../../../../shared/components/file-drop/file-drop';
@@ -165,8 +166,6 @@ export class VideoSlot {
     this.player()?.pause();
     this.task.set('trim');
     try {
-      // Antes de recortar (puede tardar), confirma que luego se podrá subir.
-      await this.uploader.ensureServer();
       const clip = await this.trimmer.trim(file, this.start(), this.end());
       const used = await this.uploadAndUse(clip);
       if (used) {
@@ -192,11 +191,11 @@ export class VideoSlot {
     this.task.set('upload');
     this.uploadProgress.set(0);
     try {
-      const url = await this.uploader.upload(file, (ratio) => this.uploadProgress.set(ratio));
-      this.mediaChange.emit({ kind: 'video', url });
+      const media = await this.uploader.upload(file, (ratio) => this.uploadProgress.set(ratio));
+      this.mediaChange.emit(media);
       return true;
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'No se pudo subir el clip.');
+      this.error.set(errorMessage(error, 'No se pudo subir el clip.'));
       return false;
     } finally {
       this.task.set(null);

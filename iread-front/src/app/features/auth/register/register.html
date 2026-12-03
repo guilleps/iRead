@@ -26,25 +26,72 @@
     <app-form-field
       label="Contraseña"
       type="password"
-      placeholder="Al menos 8 caracteres"
+      placeholder="Al menos 8 caracteres, con letras y números"
       autocomplete="new-password"
       [control]="form.controls.password"
+      [messages]="passwordMessages"
     />
+    <div>
+      <label class="flex cursor-pointer items-center gap-3 text-sm text-gray-700">
+        <input type="checkbox" formControlName="acceptTerms" class="size-5 shrink-0 accent-black" />
+        <span>
+          Acepto los
+          <a
+            [routerLink]="urls.terms"
+            target="_blank"
+            class="font-semibold text-brand-blue underline-offset-2 hover:underline"
+            >Términos y Condiciones</a
+          >
+          <span class="text-red-600">*</span>
+        </span>
+      </label>
+      @if (form.controls.acceptTerms.touched && form.controls.acceptTerms.invalid) {
+        <p class="mt-1.5 pl-8 text-sm font-medium text-red-600" role="alert">
+          Debes aceptar los Términos y Condiciones para registrarte.
+        </p>
+      }
+    </div>
     <label class="flex cursor-pointer items-center gap-3 text-sm text-gray-700">
       <input type="checkbox" formControlName="newsletter" class="size-5 shrink-0 accent-black" />
       Acepto que envíen a mi correo novedades sobre iRead
     </label>
 
-    <button type="submit" class="btn btn-black btn-block mt-3">Registrarme</button>
+    @if (error(); as message) {
+      <p class="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">
+        {{ message }}
+      </p>
+    }
+
+    <button type="submit" class="btn btn-black btn-block mt-3" [disabled]="submitting()">
+      {{ submitting() ? 'Creando tu cuenta…' : 'Registrarme' }}
+    </button>
   </form>
 
   <div class="divider-text my-8">¿Ya tienes una cuenta?</div>
   <a [routerLink]="urls.auth.login" class="btn btn-outline w-full">Iniciar Sesión</a>
 </app-card-page>
 
-<app-dialog title="Bienvenido" [open]="successOpen()" (closed)="finish()">
+<app-dialog title="¡Revisa tu correo!" [open]="!!registeredEmail()" (closed)="finish()">
   <p>
-    Tu registro ha sido exitoso. Revisa tu correo electrónico y confirma la creación de tu cuenta.
+    Te enviamos un enlace a <strong>{{ registeredEmail() }}</strong> para confirmar tu cuenta.
+    Ábrelo y podrás empezar a crear historias.
   </p>
-  <button dialog-actions type="button" class="btn btn-black btn-sm" (click)="finish()">OK</button>
+  <p class="mt-3 text-sm text-gray-500">
+    ¿No te llegó? Revisa la carpeta de spam o solicita un nuevo enlace.
+  </p>
+  @if (resendMessage(); as message) {
+    <p class="mt-3 rounded-xl bg-gray-50 p-3 text-sm text-gray-700" role="status">{{ message }}</p>
+  }
+  <button
+    dialog-actions
+    type="button"
+    class="btn btn-outline btn-sm"
+    [disabled]="resending()"
+    (click)="resend()"
+  >
+    Reenviar correo
+  </button>
+  <button dialog-actions type="button" class="btn btn-black btn-sm" (click)="finish()">
+    Ir a iniciar sesión
+  </button>
 </app-dialog>

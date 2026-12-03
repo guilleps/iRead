@@ -37,6 +37,12 @@ export default [
         }),
         loadComponent: () => import('./register/register').then((m) => m.Register),
       },
+      {
+        path: PATHS.auth.confirm,
+        title: 'Confirmar cuenta',
+        loadComponent: () =>
+          import('./confirm-account/confirm-account').then((m) => m.ConfirmAccount),
+      },
     ],
   },
 ] satisfies Routes;

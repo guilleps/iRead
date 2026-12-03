@@ -8,11 +8,14 @@
  * Renombrar una ruta = cambiar un string aquí; el compilador avisa del resto.
  */
 export const PATHS = {
+  terms: 'terms',
   auth: {
     root: 'auth',
     join: 'join',
     login: 'login',
     register: 'register',
+    /** Enlace del correo de confirmación: `/auth/confirm?token=...`. */
+    confirm: 'confirm',
   },
   student: {
     root: 'student',
@@ -47,10 +50,12 @@ const sessionUrl = (storyId: number | string) => `${storiesUrl}/${storyId}/${tea
 
 export const URLS = {
   home: '/',
+  terms: `/${PATHS.terms}`,
   auth: {
     join: `${authUrl}/${auth.join}`,
     login: `${authUrl}/${auth.login}`,
     register: `${authUrl}/${auth.register}`,
+    confirm: `${authUrl}/${auth.confirm}`,
   },
   student: {
     access: `${studentUrl}/${student.access}`,

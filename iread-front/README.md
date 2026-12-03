@@ -12,16 +12,32 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
-### Media server (images and video clips)
+### Backend (iread-back)
 
-Story images and video clips are uploaded to a small local media server that stores them in
-`storage/media/` (ignored by git). `ng serve` reaches it through the `/media` proxy
-(`proxy.conf.json`).
+The app talks to `iread-back` (Spring Boot, port 8080). `ng serve` forwards `/api/**` (REST API)
+and `/media/**` (uploaded images and clips) to it through `proxy.conf.json`, so no CORS setup is
+needed in development. Start the backend first:
 
 ```bash
-npm run dev     # media server (port 4300) + ng serve, together
-npm run media   # media server only
+docker compose up -d db mail   # from the repository root: MySQL + Mailpit (http://localhost:8025)
+cd ../iread-back && ./mvnw spring-boot:run
 ```
+
+Confirmation emails sent on sign-up are captured by Mailpit; open the link there to activate the
+account.
+
+#### HTTP layer layout (`src/app/core/api`)
+
+| Folder / file | Responsibility |
+| --- | --- |
+| `api.config.ts` | `provideApi()`: `HttpClient`, interceptors and the API base URL (`API_CONFIG`). |
+| `interceptors/` | `authInterceptor` adds the Bearer token; `apiErrorInterceptor` turns errors into `ApiError` and signs out on 401. |
+| `dto/` | Request/response types, 1:1 with the backend records. Never used by components. |
+| `mappers/` | Pure functions DTO ⇄ domain model (`shared/models`), including enum conversion (`api-enums.ts`). |
+| `clients/` | One injectable per backend controller (`AuthApi`, `TeacherApi`, `StoriesApi`, `MediaApi`, `StudentApi`), returning Observables of domain models. |
+
+Screens use facades/stores on top of the clients (`TeacherAccount`, `StoriesStore`,
+`StudentSession`, `MediaUpload`), which expose signals and Promises.
 
 Video trimming runs in the browser with FFmpeg.wasm; its files are copied to `/ffmpeg` at build
 time (see `angular.json` → `assets`) and downloaded only the first time a clip is trimmed.
