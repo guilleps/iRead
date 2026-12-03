@@ -1,7 +1,7 @@
-name: simulate-database
+name: database
 
 services:
-  bd:
+  db:
     image: mysql:8.0
     restart: always
     environment:
@@ -11,6 +11,26 @@ services:
       - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    restart: always
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+    ports:
+      - "8081:80"
+    depends_on:
+      - db
+
+  # Servidor SMTP de pruebas: atrapa los correos sin enviarlos.
+  # Bandeja web en http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.33.1
+    restart: always
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
 volumes:
   mysql_data:
