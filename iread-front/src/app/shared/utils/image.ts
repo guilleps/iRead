@@ -11,9 +11,9 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 /**
  * Recorta la imagen al centro en un cuadrado y la reduce a `size`×`size` (JPEG).
- * Devuelve un data URL liviano (~20–40 KB) apto para guardar en localStorage.
+ * Devuelve un archivo liviano (~20–40 KB) listo para subir como foto de perfil.
  */
-export async function resizeImage(file: File, size = 256): Promise<string> {
+export async function resizeImage(file: File, size = 256): Promise<Blob> {
   if (!file.type.startsWith('image/')) {
     throw new Error('El archivo debe ser una imagen (JPG, PNG o WebP).');
   }
@@ -37,7 +37,13 @@ export async function resizeImage(file: File, size = 256): Promise<string> {
     ctx.fillStyle = '#ffffff'; // fondo blanco para PNG con transparencia
     ctx.fillRect(0, 0, size, size);
     ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-    return canvas.toDataURL('image/jpeg', 0.85);
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('No se pudo procesar la imagen.'))),
+        'image/jpeg',
+        0.85,
+      ),
+    );
   } finally {
     URL.revokeObjectURL(url);
   }

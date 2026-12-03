@@ -1,4 +1,5 @@
 import { Component, effect, inject, input, model, output, signal } from '@angular/core';
+import { errorMessage } from '../../../../core/api/api-error';
 import { ACCEPTED_IMAGE_TYPES, MediaUpload } from '../../../../core/media/media-upload.service';
 import { FileDrop } from '../../../../shared/components/file-drop/file-drop';
 import { MediaView } from '../../../../shared/components/media-view/media-view';
@@ -74,12 +75,12 @@ export class ImageSlot {
 
     this.progress.set(0.01);
     try {
-      const url = await this.uploader.upload(file, (ratio) =>
+      const media = await this.uploader.upload(file, (ratio) =>
         this.progress.set(Math.max(ratio, 0.01)),
       );
-      this.mediaChange.emit({ kind: 'image', url });
+      this.mediaChange.emit(media);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'No se pudo subir la imagen.');
+      this.error.set(errorMessage(error, 'No se pudo subir la imagen.'));
     } finally {
       this.progress.set(null);
     }

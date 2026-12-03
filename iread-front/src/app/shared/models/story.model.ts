@@ -1,29 +1,21 @@
 /** Cómo se cuenta la historia: con una imagen o un video por pregunta. */
 export type StoryMode = 'images' | 'videos';
+export type MediaKind = 'image' | 'video';
 
+/** Portada que se muestra cuando la historia no tiene una. */
+export const DEFAULT_COVER = 'assets/default_image.webp';
+
+/** Archivo subido al backend (`media_file`). */
 export interface StoryMedia {
-  kind: 'image' | 'video';
-  /** URL servida por el servidor de medios (o un asset estático). */
+  id: number;
+  kind: MediaKind;
+  /** URL pública desde donde se sirve el archivo. */
   url: string;
 }
 
-export interface Story {
-  id: number;
-  title: string;
-  accessWord: string;
-  dateCreation: string;
-  imgPreview: string;
-  active: boolean;
-  mode?: StoryMode;
-  /** Horas que la historia queda abierta desde que el docente la inicia (1–48). */
-  durationHours?: number;
-  /** Cuándo cierra la historia en curso (ISO); se fija al iniciarla. */
-  closesAt?: string | null;
-  /** Preguntas creadas en el editor (las historias de ejemplo no las tienen). */
-  questions?: QuizQuestion[];
-}
-
 export interface QuizOption {
+  /** Solo existe en las opciones ya guardadas. */
+  id?: number;
   text: string;
   correct: boolean;
 }
@@ -33,12 +25,62 @@ export interface VocabularyEntry {
   meaning: string;
 }
 
+/** Pregunta tal como la ve y edita el docente (incluye la respuesta correcta). */
 export interface QuizQuestion {
+  /** Solo existe en las preguntas ya guardadas. */
+  id?: number;
   /** Imagen o clip de video que muestra esta parte de la historia. */
   media: StoryMedia | null;
   questionText: string;
   options: QuizOption[];
   vocabulary: VocabularyEntry[];
+}
+
+/** Fila de "Mis historias". */
+export interface StorySummary {
+  id: number;
+  title: string;
+  accessWord: string;
+  mode: StoryMode;
+  /** `null` = sin portada (se usa {@link DEFAULT_COVER}). */
+  coverUrl: string | null;
+  durationHours: number;
+  active: boolean;
+  /** Los estudiantes pueden responderla ahora mismo. */
+  open: boolean;
+  /** Cuándo cierra o cerró (ISO); `null` si nunca se inició. */
+  closesAt: string | null;
+  questionCount: number;
+  studentCount: number;
+  createdAt: string;
+}
+
+/** Historia completa del docente. */
+export interface Story {
+  id: number;
+  title: string;
+  accessWord: string;
+  mode: StoryMode;
+  cover: StoryMedia | null;
+  /** Horas que la historia queda abierta desde que el docente la inicia (1–48). */
+  durationHours: number;
+  active: boolean;
+  open: boolean;
+  startedAt: string | null;
+  closesAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  questions: QuizQuestion[];
+}
+
+/** Lo que el docente guarda al crear o editar una historia. */
+export interface StoryDraft {
+  title: string;
+  accessWord: string;
+  mode: StoryMode;
+  cover: StoryMedia | null;
+  durationHours: number;
+  questions: QuizQuestion[];
 }
 
 export interface ConsultedWord {
@@ -47,7 +89,32 @@ export interface ConsultedWord {
 }
 
 export interface StudentResult {
-  name: string;
+  attemptId: number;
+  studentName: string;
+  /** Envió sus respuestas (si no, sigue respondiendo o abandonó). */
+  finished: boolean;
+  correctCount: number;
+  totalQuestions: number;
+  /** Puntaje sobre {@link StoryResults.maxScore} (0 mientras no termine). */
   score: number;
+  timeUp: boolean;
+  startedAt: string;
+  finishedAt: string | null;
   consultedWords: ConsultedWord[];
+}
+
+/** Resultados de una historia para el docente. */
+export interface StoryResults {
+  storyId: number;
+  title: string;
+  open: boolean;
+  closesAt: string | null;
+  totalQuestions: number;
+  maxScore: number;
+  totalStudents: number;
+  finishedStudents: number;
+  /** `null` si nadie terminó todavía. */
+  averageScore: number | null;
+  students: StudentResult[];
+  mostConsultedWords: ConsultedWord[];
 }

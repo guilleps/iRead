@@ -1,12 +1,8 @@
-import { Story } from '../models/story.model';
-
 /** Cuánto puede quedar abierta una historia desde que el docente la inicia. */
 export const MIN_DURATION_HOURS = 1;
 export const MAX_DURATION_HOURS = 48;
 export const DEFAULT_DURATION_HOURS = 24;
 export const DURATION_PRESETS = [1, 3, 6, 12, 24, 48];
-
-const HOUR_MS = 60 * 60 * 1000;
 
 /** "3 h", "1 día", "1 día y 6 h", "2 días". */
 export function formatDuration(hours: number): string {
@@ -28,16 +24,11 @@ export function formatRemaining(ms: number): string {
   return minutes ? `${minutes} min` : 'menos de 1 min';
 }
 
-/** Momento de cierre si se inicia ahora. */
-export const closingTime = (hours: number, from = Date.now()) =>
-  new Date(from + hours * HOUR_MS).toISOString();
-
-/** Milisegundos hasta que cierra (null si la historia no se ha iniciado). */
-export function remainingMs(story: Story | undefined, now = Date.now()): number | null {
-  if (!story?.active || !story.closesAt) return null;
-  return Date.parse(story.closesAt) - now;
+/** Milisegundos hasta `closesAt` (null si la historia no tiene cierre programado). */
+export function remainingMs(closesAt: string | null | undefined, now = Date.now()): number | null {
+  return closesAt ? Date.parse(closesAt) - now : null;
 }
 
-/** La historia se inició y su plazo ya venció. */
-export const hasExpired = (story: Story | undefined, now = Date.now()) =>
-  !!story?.closesAt && Date.parse(story.closesAt) <= now;
+/** El plazo de la historia ya venció. */
+export const hasExpired = (closesAt: string | null | undefined, now = Date.now()) =>
+  !!closesAt && Date.parse(closesAt) <= now;

@@ -1,13 +1,39 @@
 <app-page tone="light">
-  <h1 class="page-title mt-8 mb-8">La historia ha Finalizado</h1>
+  <h1 class="page-title mt-8 mb-8">La historia ha finalizado</h1>
   <h3 class="mb-8 text-2xl">Título: {{ story().title }}</h3>
 
+  @let r = current();
   <div class="mb-8 flex flex-wrap items-baseline justify-center gap-3">
     <h2 class="page-title">Resultados:</h2>
-    <span class="text-3xl">{{ students.length }} Estudiantes</span>
+    <span class="text-3xl">
+      {{ r.totalStudents }} {{ r.totalStudents === 1 ? 'estudiante' : 'estudiantes' }}
+    </span>
   </div>
 
-  <div class="mb-12 w-full max-w-5xl overflow-x-auto">
+  <dl class="mb-8 grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3">
+    <div class="rounded-2xl bg-white p-4 ring-1 ring-black/5">
+      <dt class="text-sm text-gray-500">Promedio</dt>
+      <dd class="text-2xl font-bold">
+        {{ r.averageScore ?? '—' }}<span class="text-base font-normal">/{{ r.maxScore }}</span>
+      </dd>
+    </div>
+    <div class="rounded-2xl bg-white p-4 ring-1 ring-black/5">
+      <dt class="text-sm text-gray-500">Terminaron</dt>
+      <dd class="text-2xl font-bold">{{ r.finishedStudents }} de {{ r.totalStudents }}</dd>
+    </div>
+    <div class="rounded-2xl bg-white p-4 ring-1 ring-black/5">
+      <dt class="text-sm text-gray-500">Palabras más consultadas</dt>
+      <dd class="text-base font-semibold">
+        @for (w of r.mostConsultedWords.slice(0, 3); track w.word; let last = $last) {
+          {{ w.word }} ({{ w.count }}){{ last ? '' : ', ' }}
+        } @empty {
+          —
+        }
+      </dd>
+    </div>
+  </dl>
+
+  <div class="mb-6 w-full max-w-5xl overflow-x-auto">
     <table class="w-full text-left">
       <thead class="border-y border-gray-500 text-gray-500">
         <tr>
@@ -17,10 +43,22 @@
         </tr>
       </thead>
       <tbody>
-        @for (student of students; track student.name) {
+        @for (student of r.students; track student.attemptId) {
           <tr class="border-b border-gray-500 align-top">
-            <td class="p-3">{{ student.name }}</td>
-            <td class="p-3">{{ student.score }}/20</td>
+            <td class="p-3">{{ student.studentName }}</td>
+            <td class="p-3">
+              @if (student.finished) {
+                {{ student.score }}/{{ r.maxScore }}
+                <span class="block text-sm text-gray-500">
+                  {{ student.correctCount }} de {{ student.totalQuestions }} correctas
+                  @if (student.timeUp) {
+                    · se le acabó el tiempo
+                  }
+                </span>
+              } @else {
+                <span class="text-gray-500">No terminó</span>
+              }
+            </td>
             <td class="p-3">
               @for (consult of student.consultedWords; track consult.word) {
                 <div>Palabra: {{ consult.word }}, Consultas: {{ consult.count }}</div>
@@ -29,10 +67,24 @@
               }
             </td>
           </tr>
+        } @empty {
+          <tr>
+            <td colspan="3" class="p-6 text-center text-gray-500">
+              Ningún estudiante respondió esta historia.
+            </td>
+          </tr>
         }
       </tbody>
     </table>
   </div>
 
-  <a [routerLink]="urls.teacher.stories" class="btn btn-orange">Volver a mis historias</a>
+  @if (error(); as message) {
+    <p class="mb-4 text-sm font-medium text-red-600" role="alert">{{ message }}</p>
+  }
+  <div class="flex flex-wrap justify-center gap-3">
+    <button type="button" class="btn btn-outline" [disabled]="refreshing()" (click)="refresh()">
+      {{ refreshing() ? 'Actualizando…' : 'Actualizar' }}
+    </button>
+    <a [routerLink]="urls.teacher.stories" class="btn btn-orange">Volver a mis historias</a>
+  </div>
 </app-page>

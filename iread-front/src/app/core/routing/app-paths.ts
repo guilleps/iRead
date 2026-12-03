@@ -14,6 +14,8 @@ export const PATHS = {
     join: 'join',
     login: 'login',
     register: 'register',
+    /** Enlace del correo de confirmación: `/auth/confirm?token=...`. */
+    confirm: 'confirm',
   },
   student: {
     root: 'student',
@@ -53,6 +55,7 @@ export const URLS = {
     join: `${authUrl}/${auth.join}`,
     login: `${authUrl}/${auth.login}`,
     register: `${authUrl}/${auth.register}`,
+    confirm: `${authUrl}/${auth.confirm}`,
   },
   student: {
     access: `${studentUrl}/${student.access}`,

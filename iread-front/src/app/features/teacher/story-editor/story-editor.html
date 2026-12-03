@@ -34,7 +34,7 @@
       />
       <app-form-field
         label="Palabra de acceso"
-        placeholder="Al menos 10 letras"
+        placeholder="Entre 5 y 30 caracteres"
         autocomplete="off"
         [control]="details.controls.accessWord"
       />
@@ -234,6 +234,11 @@
         <p class="mt-6 text-right text-sm font-medium text-red-600" role="alert">
           Completa el título, la palabra de acceso y la disponibilidad para guardar.
         </p>
+      } @else if (incompleteQuestion(); as number) {
+        <p class="mt-6 text-right text-sm font-medium text-red-600" role="alert">
+          Completa la pregunta {{ number }}: escribe la pregunta y todas sus respuestas (o quita las
+          que sobran).
+        </p>
       }
       <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
         <a [routerLink]="urls.teacher.dashboard" class="btn btn-gray btn-sm mr-auto">Cancelar</a>
@@ -283,24 +288,31 @@
 <app-dialog
   title="Imagen de portada"
   [open]="coverDialogOpen()"
-  (closed)="!coverBusy() && coverDialogOpen.set(false)"
+  (closed)="!coverBusy() && !saving() && coverDialogOpen.set(false)"
 >
   <p class="mb-4 text-gray-600">
     Elige una imagen que represente tu historia en "Mis historias".
     <strong class="font-semibold">Es opcional:</strong> si no eliges una, usaremos una por defecto.
   </p>
-  <app-image-slot [media]="coverMedia()" [(busy)]="coverBusy" (mediaChange)="setCover($event)" />
+  <app-image-slot [media]="cover()" [(busy)]="coverBusy" (mediaChange)="setCover($event)" />
   @if (!cover()) {
     <div class="mt-3 flex items-center gap-3 rounded-xl bg-gray-50 p-3 text-sm text-gray-500">
       <img [src]="defaultCover" alt="" class="aspect-video w-24 rounded-lg object-cover" />
       Imagen por defecto
     </div>
   }
+  @if (saveError(); as messages) {
+    <div class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700" role="alert">
+      @for (message of messages; track message) {
+        <p>{{ message }}</p>
+      }
+    </div>
+  }
   <button
     dialog-actions
     type="button"
     class="btn btn-outline btn-sm"
-    [disabled]="coverBusy()"
+    [disabled]="coverBusy() || saving()"
     (click)="coverDialogOpen.set(false)"
   >
     Volver
@@ -309,10 +321,14 @@
     dialog-actions
     type="button"
     class="btn btn-orange btn-sm"
-    [disabled]="coverBusy()"
+    [disabled]="coverBusy() || saving()"
     (click)="confirmSave()"
   >
-    {{ cover() ? 'Guardar historia' : 'Guardar sin portada' }}
+    @if (saving()) {
+      Guardando…
+    } @else {
+      {{ cover() ? 'Guardar historia' : 'Guardar sin portada' }}
+    }
   </button>
 </app-dialog>
 
