@@ -2,6 +2,22 @@
 export type StoryMode = 'images' | 'videos';
 export type MediaKind = 'image' | 'video';
 
+/**
+ * Momento de la sesión de la historia:
+ * - `not-started`: nunca se preparó una sesión (aún no tiene código).
+ * - `waiting`: tiene código y los estudiantes esperan a que el docente la inicie.
+ * - `open`: los estudiantes responden.
+ * - `closed`: la sesión terminó (por tiempo o porque el docente la cerró).
+ */
+export type StoryStatus = 'not-started' | 'waiting' | 'open' | 'closed';
+
+/** Dígitos del código de acceso que genera el backend en cada sesión. */
+export const ACCESS_CODE_LENGTH = 7;
+
+/** Hasta cuándo queda abierta una sesión: una duración desde ahora o una fecha y hora. */
+export type Availability =
+  { kind: 'duration'; minutes: number } | { kind: 'until'; closesAt: Date };
+
 /** Portada que se muestra cuando la historia no tiene una. */
 export const DEFAULT_COVER = 'assets/default_image.webp';
 
@@ -40,18 +56,22 @@ export interface QuizQuestion {
 export interface StorySummary {
   id: number;
   title: string;
-  accessWord: string;
+  /** Código de la sesión actual o de la última (`null` si nunca se preparó una). */
+  accessCode: string | null;
+  status: StoryStatus;
   mode: StoryMode;
   /** `null` = sin portada (se usa {@link DEFAULT_COVER}). */
   coverUrl: string | null;
-  durationHours: number;
   active: boolean;
   /** Los estudiantes pueden responderla ahora mismo. */
   open: boolean;
   /** Cuándo cierra o cerró (ISO); `null` si nunca se inició. */
   closesAt: string | null;
   questionCount: number;
+  /** Estudiantes que empezaron a responder. */
   studentCount: number;
+  /** Estudiantes en la sala de espera ahora mismo. */
+  waitingCount: number;
   createdAt: string;
 }
 
@@ -59,11 +79,11 @@ export interface StorySummary {
 export interface Story {
   id: number;
   title: string;
-  accessWord: string;
+  /** Código de la sesión actual o de la última (`null` si nunca se preparó una). */
+  accessCode: string | null;
+  status: StoryStatus;
   mode: StoryMode;
   cover: StoryMedia | null;
-  /** Horas que la historia queda abierta desde que el docente la inicia (1–48). */
-  durationHours: number;
   active: boolean;
   open: boolean;
   startedAt: string | null;
@@ -73,14 +93,29 @@ export interface Story {
   questions: QuizQuestion[];
 }
 
-/** Lo que el docente guarda al crear o editar una historia. */
+/**
+ * Lo que el docente guarda al crear o editar una historia.
+ * El código de acceso y la disponibilidad se eligen al iniciar cada sesión.
+ */
 export interface StoryDraft {
   title: string;
-  accessWord: string;
   mode: StoryMode;
   cover: StoryMedia | null;
-  durationHours: number;
   questions: QuizQuestion[];
+}
+
+export interface WaitingStudent {
+  attemptId: number;
+  studentName: string;
+  joinedAt: string;
+}
+
+/** Quiénes esperan a que el docente inicie la historia (por orden de llegada). */
+export interface WaitingRoom {
+  storyId: number;
+  open: boolean;
+  waitingCount: number;
+  students: WaitingStudent[];
 }
 
 export interface ConsultedWord {

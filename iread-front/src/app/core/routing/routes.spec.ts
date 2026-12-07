@@ -9,6 +9,7 @@ import {
   TEST_PASSWORD,
 } from '../../../testing/fake-backend';
 import { routes } from '../../app.routes';
+import { StoriesStore } from '../../features/teacher/data/stories.store';
 import { StudentSession } from '../../features/student/student-session';
 import { ConfirmService } from '../../shared/components/confirm-dialog/confirm.service';
 import { TeacherAccount } from '../auth/teacher-account';
@@ -48,6 +49,8 @@ describe('Rutas de la app', () => {
   const buttonByText = (text: string) =>
     [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as
       HTMLButtonElement | undefined;
+  const removeQuestionButton = (n: number) =>
+    root().querySelector(`button[aria-label="Eliminar pregunta ${n}"]`) as HTMLButtonElement | null;
   const type = (selector: string, value: string) => {
     const input = root().querySelector(selector) as HTMLInputElement | HTMLTextAreaElement;
     input.value = value;
@@ -61,11 +64,16 @@ describe('Rutas de la app', () => {
     }
     return confirm;
   };
-  /** El estudiante valida el código e ingresa su nombre (sin pasar por la UI). */
-  const joinAsStudent = async (accessWord: string, name = 'Ana') => {
+  /** El estudiante valida el código e ingresa su nombre (sin pasar por la UI): queda en la sala de espera. */
+  const joinAsStudent = async (accessCode: string, name = 'Ana') => {
     const session = TestBed.inject(StudentSession);
-    await session.checkCode(accessWord);
-    session.setName(name);
+    await session.checkCode(accessCode);
+    return session.join(name);
+  };
+  /** Al volver a la pestaña, cada polling consulta de inmediato (sin esperar su intervalo). */
+  const pollNow = async () => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
   };
   /** Completa las primeras `count` preguntas del editor (texto y todas sus respuestas). */
   const fillQuestions = async (count: number) => {
@@ -88,8 +96,8 @@ describe('Rutas de la app', () => {
   };
   /** Entra a la historia abierta y llega a las preguntas. */
   const playAsStudent = async (seed: SeedStory, name = 'Ana') => {
-    backend.seedStory({ ...seed, started: true });
-    await joinAsStudent(seed.accessWord, name);
+    const story = backend.seedStory({ ...seed, started: true });
+    await joinAsStudent(story.accessCode!, name);
     await harness.navigateByUrl(URLS.student.waitingRoom);
     await settle();
     expect(url()).toBe(URLS.student.quiz);
@@ -128,26 +136,34 @@ describe('Rutas de la app', () => {
     expect(activeLink()).toBe('Crea');
   });
 
-  it('la sesión abre la historia durante su plazo y "Terminar" la cierra', async () => {
+  it('al iniciar se genera un código de 7 dígitos y se elige cuánto dura', async () => {
     signIn();
-    const story = backend.seedStory({
-      title: 'Risitos',
-      accessWord: 'Arbolrojo',
-      durationHours: 6,
-    });
+    const story = backend.seedStory({ title: 'Risitos' });
+    expect(story.accessCode).toBeNull();
     await harness.navigateByUrl(URLS.teacher.session(story.id));
-    expect(root().textContent).toContain('Arbolrojo');
-    expect(root().textContent).toContain('estará disponible durante 6 h');
+    await settle();
+    expect(backend.requests).toContain(`POST /api/stories/${story.id}/access-code`);
+    const code = backend.findStory(story.id)!.accessCode!;
+    expect(code).toMatch(/^\d{7}$/);
+    expect(root().textContent).toContain(`${code.slice(0, 3)} ${code.slice(3)}`);
+    // Por defecto: 30 minutos
+    expect(root().textContent).toMatch(/Cerrará hoy a las|Cerrará mañana a las/);
+
+    // Elige 2 horas
+    buttonByText('Horas')!.click();
+    await harness.fixture.whenStable();
+    buttonByText('2 h')!.click();
+    await harness.fixture.whenStable();
 
     const before = Date.now();
-    (root().querySelector('button.btn-orange') as HTMLButtonElement).click();
+    buttonByText('Comenzar')!.click();
     await settle();
     expect(url()).toBe(URLS.teacher.sessionLive(story.id));
-    expect(backend.requests).toContain(`POST /api/stories/${story.id}/start`);
     const started = backend.findStory(story.id)!;
     expect(started.open).toBe(true);
-    const hours = (Date.parse(started.closesAt!) - before) / 3_600_000;
-    expect(Math.round(hours)).toBe(6);
+    expect(started.accessCode).toBe(code); // conserva el código que ya tenían los estudiantes
+    const minutes = (Date.parse(started.closesAt!) - before) / 60_000;
+    expect(Math.round(minutes)).toBe(120);
     expect(root().textContent).toContain('Disponible hasta');
     expect(root().textContent).toContain('0 estudiantes ingresaron');
 
@@ -159,20 +175,19 @@ describe('Rutas de la app', () => {
 
   it('los resultados muestran el puntaje que calculó el backend', async () => {
     signIn();
-    const story = backend.seedStory({ title: 'Con notas', accessWord: 'ConNotas', started: true });
+    const story = backend.seedStory({ title: 'Con notas', accessCode: '5550101', started: true });
 
     // Luis responde por la API: acierta la primera y falla la segunda
     const session = TestBed.inject(StudentSession);
-    await joinAsStudent('ConNotas', 'Luis');
+    await joinAsStudent('555 0101', 'Luis');
     const [q1, q2] = (await session.startAttempt()).story.questions;
-    await session.finishAttempt({
-      answers: [
-        { questionId: q1.id, optionId: q1.options[0].id },
-        { questionId: q2.id, optionId: q2.options[1].id },
-      ],
+    await session.saveAnswer({
+      questionId: q1.id,
+      optionId: q1.options[0].id,
       consultedWords: [{ word: 'bosque', count: 2 }],
-      timeUp: false,
     });
+    await session.saveAnswer({ questionId: q2.id, optionId: q2.options[1].id, consultedWords: [] });
+    await session.finishAttempt();
 
     await harness.navigateByUrl(URLS.teacher.sessionResults(story.id));
     await settle();
@@ -197,8 +212,8 @@ describe('Rutas de la app', () => {
     await harness.navigateByUrl(URLS.student.quiz);
     expect(url()).toBe(URLS.student.access);
 
-    backend.seedStory({ title: 'Aún no inicia', accessWord: 'Arbolrojo' });
-    await joinAsStudent('Arbolrojo', 'Luis');
+    backend.seedStory({ title: 'Aún no inicia', accessCode: '4829173' });
+    await joinAsStudent('4829173', 'Luis');
     await harness.navigateByUrl(URLS.student.waitingRoom);
     await settle();
     expect(url()).toBe(URLS.student.waitingRoom);
@@ -206,6 +221,76 @@ describe('Rutas de la app', () => {
     // Sin participación todavía, la historia no se puede abrir directamente
     await harness.navigateByUrl(URLS.student.quiz);
     expect(url()).toBe(URLS.student.waitingRoom);
+  });
+
+  describe('sala de espera en tiempo real (polling)', () => {
+    it('"Mis historias" muestra cuántos estudiantes esperan y se actualiza sola', async () => {
+      signIn();
+      backend.seedStory({ title: 'Risitos', accessCode: '4829173' });
+      await harness.navigateByUrl(URLS.teacher.stories);
+      await settle();
+      expect(root().textContent).not.toContain('en sala de espera');
+
+      const ana = await joinAsStudent('4829173', 'Ana');
+      await joinAsStudent('4829173', 'Luis');
+      await pollNow();
+      expect(root().textContent).toContain('2 en sala de espera');
+      expect(root().textContent).toContain('0 estudiantes');
+
+      // Ana cerró la pestaña: deja de enviar señales de vida
+      backend.expirePresence(ana.attemptId);
+      await pollNow();
+      expect(root().textContent).toContain('1 en sala de espera');
+    });
+
+    it('antes de comenzar, el docente ve los nombres de quienes esperan', async () => {
+      signIn();
+      const story = backend.seedStory({ title: 'Risitos', accessCode: '4829173' });
+      await harness.navigateByUrl(URLS.teacher.session(story.id));
+      await settle();
+      expect(root().textContent).toContain('Aún no ingresa nadie');
+      // Ya tenía una sesión preparada: conserva el código
+      expect(backend.requests).not.toContain(`POST /api/stories/${story.id}/access-code`);
+      expect(root().textContent).toContain('482 9173');
+
+      await joinAsStudent('4829173', 'Luis Sánchez');
+      await pollNow();
+      expect(root().textContent).toContain('En la sala de espera: 1 estudiante');
+      expect(root().textContent).toContain('Luis Sánchez');
+      expect(backend.requests).toContain(`GET /api/stories/${story.id}/waiting-room`);
+    });
+
+    it('el estudiante envía señales de vida y entra cuando el docente inicia', async () => {
+      signIn();
+      const story = backend.seedStory({ title: 'Risitos', accessCode: '4829173' });
+      const { attemptId } = await joinAsStudent('4829173', 'Ana');
+      await harness.navigateByUrl(URLS.student.waitingRoom);
+      await settle();
+      const heartbeat = `POST /api/student/stories/4829173/attempts/${attemptId}/heartbeat`;
+      expect(backend.requests).toContain(heartbeat);
+      expect(root().textContent).toContain('el docente ya puede verte');
+      expect(url()).toBe(URLS.student.waitingRoom);
+
+      await TestBed.inject(StoriesStore).start(story.id, { kind: 'duration', minutes: 30 });
+      await pollNow();
+      expect(backend.requests).toContain(
+        `POST /api/student/stories/4829173/attempts/${attemptId}/start`,
+      );
+      expect(url()).toBe(URLS.student.quiz);
+    });
+
+    it('si el backend ya no tiene su participación, vuelve a registrarlo', async () => {
+      backend.seedStory({ title: 'Risitos', accessCode: '4829173' });
+      const { attemptId } = await joinAsStudent('4829173', 'Ana');
+      backend.attempts.splice(0, backend.attempts.length);
+
+      await harness.navigateByUrl(URLS.student.waitingRoom);
+      await settle();
+      const session = TestBed.inject(StudentSession);
+      expect(session.attemptId()).not.toBe(attemptId);
+      expect(backend.attempts.map((a) => a.studentName)).toEqual(['Ana']);
+      expect(root().textContent).not.toContain('no corresponde');
+    });
   });
 
   it('una ruta desconocida muestra la página 404', async () => {
@@ -432,11 +517,12 @@ describe('Rutas de la app', () => {
       buttonByText('Guardar')!.click();
       await harness.fixture.whenStable();
       expect(url()).toBe(URLS.teacher.newStoryWith('images'));
-      expect(root().textContent).toContain('Completa el título, la palabra de acceso');
+      expect(root().textContent).toContain('Completa el título');
+      // Ya no se pide código ni disponibilidad: se eligen al iniciar
+      expect(root().textContent).not.toContain('Palabra de acceso');
 
       // Con datos válidos pero preguntas vacías: lleva a la primera incompleta
       typeTitle('Mi historia');
-      type('input[placeholder="Entre 5 y 30 caracteres"]', 'Arbolrojo123');
       buttonByText('Guardar')!.click();
       await harness.fixture.whenStable();
       expect(root().textContent).toContain('Completa la pregunta 1');
@@ -450,13 +536,14 @@ describe('Rutas de la app', () => {
       buttonByText('Guardar sin portada')!.click();
       await settle();
       expect(root().textContent).toContain('¡Historia guardada!');
-      const saved = backend.findStoryByAccessWord('Arbolrojo123')!;
+      const saved = backend.stories.at(-1)!.story;
+      expect(saved.title).toBe('Mi historia');
+      expect(saved.accessCode).toBeNull();
       expect(saved.mode).toBe('IMAGES');
       expect(saved.cover).toBeNull();
       expect(saved.questions.map((q) => q.questionText)).toEqual(['Pregunta 1', 'Pregunta 2']);
       expect(saved.questions[0].options.map((o) => o.correct)).toEqual([true, false, false, false]);
-      const link = root().querySelector('app-share-story input') as HTMLInputElement;
-      expect(link.value).toContain(URLS.student.join('Arbolrojo123'));
+      expect(root().textContent).toContain('Al iniciarla se genera un código de 7 números');
 
       // Sale sin preguntar y la historia nueva aparece en "Mis historias"
       buttonByText('Ir a Mis historias')!.click();
@@ -464,21 +551,6 @@ describe('Rutas de la app', () => {
       expect(url()).toBe(URLS.teacher.stories);
       expect(TestBed.inject(ConfirmService).request()).toBeNull();
       expect(root().textContent).toContain('Mi historia');
-    });
-
-    it('si la palabra de acceso ya existe, muestra el error del backend', async () => {
-      signIn();
-      backend.seedStory({ title: 'Otra', accessWord: 'Repetida' });
-      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
-      typeTitle('Mi historia');
-      type('input[placeholder="Entre 5 y 30 caracteres"]', 'Repetida');
-      await fillQuestions(2);
-      buttonByText('Guardar')!.click();
-      await harness.fixture.whenStable();
-      buttonByText('Guardar sin portada')!.click();
-      await settle();
-      expect(root().textContent).toContain('La palabra de acceso ya está en uso');
-      expect(root().textContent).not.toContain('¡Historia guardada!');
     });
 
     it('escribir una pregunta también cuenta como avance', async () => {
@@ -496,11 +568,17 @@ describe('Rutas de la app', () => {
   });
 
   describe('compartir historias', () => {
-    it('"Mis historias" permite abrir el enlace directo de cada historia', async () => {
+    it('"Mis historias" permite compartir solo las historias con su código activo', async () => {
       signIn();
-      backend.seedStory({ title: 'Risitos de Oro en el Bosque', accessWord: 'Arbolrojo' });
+      backend.seedStory({ title: 'Sin iniciar' });
+      backend.seedStory({ title: 'Risitos de Oro en el Bosque', accessCode: '4829173' });
       await harness.navigateByUrl(URLS.teacher.stories);
       await settle();
+      const shareIdle = root().querySelector(
+        'button[aria-label="Compartir Sin iniciar"]',
+      ) as HTMLButtonElement;
+      expect(shareIdle.disabled).toBe(true);
+      expect(root().textContent).toContain('482 9173');
       (
         root().querySelector(
           'button[aria-label="Compartir Risitos de Oro en el Bosque"]',
@@ -509,17 +587,17 @@ describe('Rutas de la app', () => {
       await harness.fixture.whenStable();
       expect(root().textContent).toContain('Compartir historia');
       const link = root().querySelector('app-share-story input') as HTMLInputElement;
-      expect(link.value).toBe(`${location.origin}${URLS.student.join('Arbolrojo')}`);
+      expect(link.value).toBe(`${location.origin}${URLS.student.join('4829173')}`);
     });
 
     it('el enlace directo valida el código y el estudiante solo ingresa su nombre', async () => {
-      backend.seedStory({ title: 'Risitos de Oro en el Bosque', accessWord: 'Arbolrojo' });
-      await harness.navigateByUrl(URLS.student.join('Arbolrojo'));
+      backend.seedStory({ title: 'Risitos de Oro en el Bosque', accessCode: '4829173' });
+      await harness.navigateByUrl(URLS.student.join('4829173'));
       await settle();
       expect(backend.requests).toContain('POST /api/student/access');
       expect(root().textContent).toContain('Ingresa tu nombre');
       expect(root().textContent).toContain('«Risitos de Oro en el Bosque»');
-      expect(TestBed.inject(StudentSession).accessWord()).toBe('Arbolrojo');
+      expect(TestBed.inject(StudentSession).accessCode()).toBe('4829173');
 
       type('input[name="studentName"]', 'Luis Sánchez');
       await harness.fixture.whenStable();
@@ -529,7 +607,7 @@ describe('Rutas de la app', () => {
     });
 
     it('un código que no existe muestra el mensaje del backend', async () => {
-      await harness.navigateByUrl(URLS.student.join('NoExiste'));
+      await harness.navigateByUrl(URLS.student.join('1000000'));
       await settle();
       expect(root().textContent).toContain('El código no corresponde a ninguna historia');
       expect(root().textContent).not.toContain('Ingresa tu nombre');
@@ -571,7 +649,6 @@ describe('Rutas de la app', () => {
     it('cuando el docente inicia la historia, el estudiante recibe sus preguntas', async () => {
       await playAsStudent({
         title: 'Historia en video',
-        accessWord: 'VideoClase2024',
         mode: 'VIDEOS',
         questions: [
           { questionText: '¿Qué color tenía la casa?', options: ['Roja', 'Azul'] },
@@ -592,7 +669,7 @@ describe('Rutas de la app', () => {
       signIn();
       await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
       expect(questionTabs().length).toBe(2);
-      expect(buttonByText('Eliminar pregunta 1')?.disabled).toBe(true);
+      expect(removeQuestionButton(1)?.disabled).toBe(true);
 
       (root().querySelector('button[aria-label="Agregar pregunta"]') as HTMLButtonElement).click();
       await harness.fixture.whenStable();
@@ -600,10 +677,10 @@ describe('Rutas de la app', () => {
       expect(root().textContent).toContain('3 de 3');
 
       // Una pregunta vacía se elimina sin preguntar
-      buttonByText('Eliminar pregunta 3')!.click();
+      removeQuestionButton(3)!.click();
       await harness.fixture.whenStable();
       expect(questionTabs().length).toBe(2);
-      expect(buttonByText('Eliminar pregunta 2')?.disabled).toBe(true);
+      expect(removeQuestionButton(2)?.disabled).toBe(true);
     });
 
     it('eliminar una pregunta con contenido pide confirmación', async () => {
@@ -613,7 +690,7 @@ describe('Rutas de la app', () => {
       await harness.fixture.whenStable();
       type('#questionText', 'Pregunta con texto');
 
-      buttonByText('Eliminar pregunta 3')!.click();
+      removeQuestionButton(3)!.click();
       const confirm = await waitForConfirm();
       expect(confirm.request()?.title).toBe('¿Eliminar la pregunta 3?');
       confirm.respond(true);
@@ -625,7 +702,6 @@ describe('Rutas de la app', () => {
       const question = (text: string) => ({ questionText: text, options: ['Sí', 'No'] });
       await playAsStudent({
         title: 'Tres preguntas',
-        accessWord: 'TresPreguntas1',
         questions: [question('P1'), question('P2'), question('P3')],
       });
       expect(root().textContent).not.toContain('pts'); // sin puntaje "en vivo": no se conoce la correcta
@@ -638,8 +714,10 @@ describe('Rutas de la app', () => {
       }
       await settle();
       expect(backend.requests.at(-1)).toMatch(
-        /^POST \/api\/student\/stories\/TresPreguntas1\/attempts\/\d+\/finish$/,
+        /^POST \/api\/student\/stories\/\d{7}\/attempts\/\d+\/finish$/,
       );
+      // Cada respuesta se guardó en el backend al pasar a la siguiente pregunta.
+      expect(backend.requests.filter((r) => /\/attempts\/\d+\/answers$/.test(r)).length).toBe(3);
       expect(root().querySelector('[aria-label="Tu puntaje: 20 de 20"]')).not.toBeNull();
       expect(root().querySelector('dd:last-of-type')?.textContent).toContain('3');
     });
@@ -690,10 +768,7 @@ describe('Rutas de la app', () => {
   describe('editar y eliminar historias', () => {
     it('"Mis historias" tiene editar y eliminar en cada tarjeta', async () => {
       signIn();
-      const story = backend.seedStory({
-        title: 'Risitos de Oro en el Bosque',
-        accessWord: 'Arbolrojo',
-      });
+      const story = backend.seedStory({ title: 'Risitos de Oro en el Bosque' });
       await harness.navigateByUrl(URLS.teacher.stories);
       await settle();
       const edit = root().querySelector(
@@ -717,7 +792,7 @@ describe('Rutas de la app', () => {
 
     it('una historia en curso no se puede editar y se puede ver su progreso', async () => {
       signIn();
-      const story = backend.seedStory({ title: 'Abierta', accessWord: 'Abierta1', started: true });
+      const story = backend.seedStory({ title: 'Abierta', started: true });
       await harness.navigateByUrl(URLS.teacher.stories);
       await settle();
       expect(root().textContent).toContain('En curso');
@@ -734,7 +809,6 @@ describe('Rutas de la app', () => {
       signIn();
       const story = backend.seedStory({
         title: 'Historia original',
-        accessWord: 'Original1234',
         withCover: true,
         questions: [
           { questionText: '¿Pregunta original?', options: ['A', 'B'] },
@@ -792,22 +866,17 @@ describe('Rutas de la app', () => {
       expect(root().querySelector('app-image-slot img')?.getAttribute('src')).toBe(uploaded.url);
 
       type('input[placeholder="Ingresa un título creativo"]', 'Con imagen');
-      type('input[placeholder="Entre 5 y 30 caracteres"]', 'ConImagen1');
       await fillQuestions(2);
       buttonByText('Guardar')!.click();
       await harness.fixture.whenStable();
       buttonByText('Guardar sin portada')!.click();
       await settle();
-      expect(backend.findStoryByAccessWord('ConImagen1')!.questions[0].media?.id).toBe(uploaded.id);
+      expect(backend.stories.at(-1)!.story.questions[0].media?.id).toBe(uploaded.id);
     });
 
     it('lo subido y descartado sin guardar se borra; lo que ya tenía la historia no', async () => {
       signIn();
-      const story = backend.seedStory({
-        title: 'Con portada',
-        accessWord: 'ConPortada',
-        withCover: true,
-      });
+      const story = backend.seedStory({ title: 'Con portada', withCover: true });
       const remove = vi.spyOn(TestBed.inject(MediaUpload), 'remove');
       await harness.navigateByUrl(URLS.teacher.editStory(story.id));
       await settle();
@@ -825,46 +894,50 @@ describe('Rutas de la app', () => {
   });
 
   describe('disponibilidad de la historia', () => {
-    it('el docente elige cuánto dura (máx. 2 días) y se guarda con la historia', async () => {
-      signIn();
-      await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
-      expect(buttonByText('1 día')?.getAttribute('aria-pressed')).toBe('true'); // por defecto 24 h
-
-      type('input[aria-label="Horas de disponibilidad"]', '72');
-      await harness.fixture.whenStable();
-      expect(root().textContent).toContain('máximo 2 días');
-
-      buttonByText('2 días')!.click();
-      await harness.fixture.whenStable();
-      type('input[placeholder="Ingresa un título creativo"]', 'Con plazo');
-      type('input[placeholder="Entre 5 y 30 caracteres"]', 'ConPlazo123');
-      await fillQuestions(2);
-      buttonByText('Guardar')!.click();
-      await harness.fixture.whenStable();
-      buttonByText('Guardar sin portada')!.click();
-      await settle();
-      expect(backend.findStoryByAccessWord('ConPlazo123')?.durationHours).toBe(48);
-    });
-
     it('una historia ya cerrada no deja entrar al estudiante', async () => {
-      const story = backend.seedStory({
-        title: 'Vencida',
-        accessWord: 'Vencida1234',
-        started: true,
-      });
-      story.open = false;
-      story.closesAt = new Date(Date.now() - 1000).toISOString();
+      const story = backend.seedStory({ title: 'Vencida', started: true });
+      backend.expire(story);
 
-      await harness.navigateByUrl(URLS.student.join('Vencida1234'));
+      await harness.navigateByUrl(URLS.student.join(story.accessCode!));
       await settle();
       expect(root().textContent).toContain('Esta historia no está disponible');
       expect(root().textContent).not.toContain('Ingresa tu nombre');
     });
 
     it('el cuestionario muestra cuánto falta para que cierre', async () => {
-      await playAsStudent({ title: 'Abierta', accessWord: 'Abierta1234', durationHours: 3 });
+      await playAsStudent({ title: 'Abierta', durationMinutes: 180 });
       expect(root().textContent).toContain('Abierta');
       expect(root().textContent).toMatch(/Cierra en (2 h 59 min|3 h)/);
+    });
+  });
+
+  describe('fin de la evaluación', () => {
+    it('si la historia cierra a mitad, el estudiante no sigue y solo cuenta lo respondido', async () => {
+      const question = (text: string) => ({ questionText: text, options: ['Sí', 'No'] });
+      await playAsStudent({
+        title: 'Se cierra',
+        questions: [question('P1'), question('P2'), question('P3')],
+      });
+      const story = backend.stories.at(-1)!.story;
+      const answerFirstOption = async (button: string) => {
+        (root().querySelector('[role="radio"]') as HTMLButtonElement).click();
+        await harness.fixture.whenStable();
+        buttonByText(button)!.click();
+        await harness.fixture.whenStable();
+        await settle();
+      };
+
+      await answerFirstOption('Siguiente'); // P1 correcta, guardada
+      expect(root().textContent).toContain('Pregunta 2 de 3');
+
+      backend.expire(story); // el docente la cerró (o venció el plazo)
+      await answerFirstOption('Siguiente'); // P2 ya no se acepta
+
+      expect(root().textContent).toContain('La historia cerró antes de que terminaras');
+      expect(root().textContent).not.toContain('Pregunta 3 de 3');
+      expect(root().querySelector('[aria-label="Tu puntaje: 6.7 de 20"]')).not.toBeNull();
+      const counts = [...root().querySelectorAll('dl dd')].map((dd) => dd.textContent?.trim());
+      expect(counts).toEqual(['1', '0', '2']); // correctas, incorrectas, sin responder
     });
   });
 
@@ -873,7 +946,6 @@ describe('Rutas de la app', () => {
     const play = async (total: number, hits: number) => {
       await playAsStudent({
         title: 'Mensajes',
-        accessWord: 'Mensajes1234',
         questions: Array.from({ length: total }, (_, i) => ({
           questionText: `P${i}`,
           options: ['Bien', 'Mal'],

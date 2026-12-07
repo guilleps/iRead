@@ -60,7 +60,7 @@ export const URLS = {
   student: {
     access: `${studentUrl}/${student.access}`,
     /** Enlace directo a una historia: el estudiante solo ingresa su nombre. */
-    join: (accessWord: string) => `${studentUrl}/${student.join}/${encodeURIComponent(accessWord)}`,
+    join: (accessCode: string) => `${studentUrl}/${student.join}/${encodeURIComponent(accessCode)}`,
     waitingRoom: `${studentUrl}/${student.waitingRoom}`,
     quiz: `${studentUrl}/${student.quiz}`,
   },

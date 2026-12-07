@@ -1,4 +1,4 @@
-import { ApiStoryMode } from '../api-enums';
+import { ApiStoryMode, ApiStoryStatus } from '../api-enums';
 import { MediaResponse } from './media.dto';
 
 // --- Peticiones ---------------------------------------------------------------
@@ -22,11 +22,15 @@ export interface QuestionRequest {
 
 export interface StoryRequest {
   title: string;
-  accessWord: string;
   mode: ApiStoryMode;
   coverMediaId: number | null;
-  durationHours: number;
   questions: QuestionRequest[];
+}
+
+/** Solo uno de los dos: minutos desde ahora o fecha y hora de cierre (ISO). */
+export interface StartStoryRequest {
+  durationMinutes?: number;
+  closesAt?: string;
 }
 
 // --- Respuestas ---------------------------------------------------------------
@@ -55,10 +59,10 @@ export interface QuestionResponse {
 export interface StoryResponse {
   id: number;
   title: string;
-  accessWord: string;
+  accessCode: string | null;
+  status: ApiStoryStatus;
   mode: ApiStoryMode;
   cover: MediaResponse | null;
-  durationHours: number;
   active: boolean;
   open: boolean;
   startedAt: string | null;
@@ -71,16 +75,30 @@ export interface StoryResponse {
 export interface StorySummaryResponse {
   id: number;
   title: string;
-  accessWord: string;
+  accessCode: string | null;
+  status: ApiStoryStatus;
   mode: ApiStoryMode;
   coverUrl: string | null;
-  durationHours: number;
   active: boolean;
   open: boolean;
   closesAt: string | null;
   questionCount: number;
   studentCount: number;
+  waitingCount: number;
   createdAt: string;
+}
+
+export interface WaitingStudentResponse {
+  attemptId: number;
+  studentName: string;
+  joinedAt: string;
+}
+
+export interface WaitingRoomResponse {
+  storyId: number;
+  open: boolean;
+  waitingCount: number;
+  students: WaitingStudentResponse[];
 }
 
 export interface ConsultedWordResponse {

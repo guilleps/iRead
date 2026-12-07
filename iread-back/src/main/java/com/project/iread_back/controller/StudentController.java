@@ -1,10 +1,11 @@
 package com.project.iread_back.controller;
 
-import com.project.iread_back.controller.request.AttemptFinishRequest;
-import com.project.iread_back.controller.request.AttemptStartRequest;
+import com.project.iread_back.controller.request.AnswerSubmitRequest;
+import com.project.iread_back.controller.request.AttemptJoinRequest;
 import com.project.iread_back.controller.request.StoryAccessRequest;
 import com.project.iread_back.controller.response.AttemptResultResponse;
 import com.project.iread_back.controller.response.AttemptStartResponse;
+import com.project.iread_back.controller.response.AttemptStatusResponse;
 import com.project.iread_back.controller.response.StoryAccessResponse;
 import com.project.iread_back.service.StudentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/student")
 @RequiredArgsConstructor
-@Tag(name = "Estudiantes", description = "Acceso a una historia con su palabra de acceso (sin cuenta)")
+@Tag(name = "Estudiantes", description = "Acceso a una historia con su código de 7 dígitos (sin cuenta)")
 @SecurityRequirements
 public class StudentController {
 
@@ -40,37 +41,82 @@ public class StudentController {
     @ApiResponse(responseCode = "410", description = "La historia ya cerró")
     @PostMapping("/access")
     public StoryAccessResponse access(@Valid @RequestBody StoryAccessRequest request) {
-        return studentService.access(request.accessWord());
+        return studentService.access(request.accessCode());
+    }
+
+    @Operation(summary = "Entrar a la sala de espera",
+            description = "Registra el nombre del estudiante (aunque el docente aún no inicie la historia) "
+                    + "y devuelve el `attemptId`, con el que se envían las señales de vida, se piden las "
+                    + "preguntas y se entregan las respuestas.")
+    @ApiResponse(responseCode = "201", description = "Estudiante en la sala de espera")
+    @ApiResponse(responseCode = "400", description = "Nombre inválido")
+    @ApiResponse(responseCode = "404", description = "El código no corresponde a ninguna historia")
+    @ApiResponse(responseCode = "410", description = "La historia ya cerró")
+    @PostMapping("/stories/{accessCode}/attempts")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AttemptStatusResponse join(
+            @Parameter(description = "Código de acceso (7 dígitos)") @PathVariable String accessCode,
+            @Valid @RequestBody AttemptJoinRequest request) {
+        return studentService.join(accessCode, request);
+    }
+
+    @Operation(summary = "Señal de vida",
+            description = "La sala de espera la envía cada pocos segundos: mantiene al estudiante visible "
+                    + "para el docente y responde con `open = true` cuando la historia ya empezó. Sin señales "
+                    + "durante 15 s, el estudiante deja de figurar en la sala de espera.")
+    @ApiResponse(responseCode = "200", description = "Estado de la participación")
+    @ApiResponse(responseCode = "404", description = "No existe la historia o la participación")
+    @ApiResponse(responseCode = "410", description = "La historia ya cerró")
+    @PostMapping("/stories/{accessCode}/attempts/{attemptId}/heartbeat")
+    public AttemptStatusResponse heartbeat(
+            @Parameter(description = "Código de acceso (7 dígitos)") @PathVariable String accessCode,
+            @Parameter(description = "Id devuelto al entrar") @PathVariable Long attemptId) {
+        return studentService.heartbeat(accessCode, attemptId);
     }
 
     @Operation(summary = "Empezar a responder",
-            description = "Registra el nombre del estudiante y devuelve la historia **sin** las respuestas "
-                    + "correctas. Guarda el `attemptId` para enviar las respuestas.")
-    @ApiResponse(responseCode = "201", description = "Participación registrada")
-    @ApiResponse(responseCode = "400", description = "Nombre inválido")
-    @ApiResponse(responseCode = "404", description = "El código no corresponde a ninguna historia")
-    @ApiResponse(responseCode = "410", description = "La historia no está abierta")
-    @PostMapping("/stories/{accessWord}/attempts")
-    @ResponseStatus(HttpStatus.CREATED)
-    public AttemptStartResponse startAttempt(
-            @Parameter(description = "Palabra de acceso de la historia") @PathVariable String accessWord,
-            @Valid @RequestBody AttemptStartRequest request) {
-        return studentService.startAttempt(accessWord, request);
-    }
-
-    @Operation(summary = "Enviar respuestas",
-            description = "Una respuesta por pregunta (`optionId` null o pregunta omitida = sin responder). "
-                    + "El puntaje (0–20) lo calcula el servidor. Solo se puede enviar una vez.")
-    @ApiResponse(responseCode = "200", description = "Resultado del estudiante")
-    @ApiResponse(responseCode = "400", description = "Pregunta o respuesta que no es de esta historia")
+            description = "Devuelve la historia **sin** las respuestas correctas. Se puede repetir "
+                    + "(ej. al recargar la página) sin perder la hora de inicio.")
+    @ApiResponse(responseCode = "200", description = "Preguntas de la historia")
     @ApiResponse(responseCode = "404", description = "No existe la historia o la participación")
     @ApiResponse(responseCode = "409", description = "Las respuestas ya se enviaron")
-    @ApiResponse(responseCode = "410", description = "La historia cerró hace más de 2 minutos")
-    @PostMapping("/stories/{accessWord}/attempts/{attemptId}/finish")
-    public AttemptResultResponse finishAttempt(
-            @Parameter(description = "Palabra de acceso de la historia") @PathVariable String accessWord,
-            @Parameter(description = "Id devuelto al empezar") @PathVariable Long attemptId,
-            @Valid @RequestBody AttemptFinishRequest request) {
-        return studentService.finishAttempt(accessWord, attemptId, request);
+    @ApiResponse(responseCode = "410", description = "La historia no está abierta")
+    @PostMapping("/stories/{accessCode}/attempts/{attemptId}/start")
+    public AttemptStartResponse start(
+            @Parameter(description = "Código de acceso (7 dígitos)") @PathVariable String accessCode,
+            @Parameter(description = "Id devuelto al entrar") @PathVariable Long attemptId) {
+        return studentService.start(accessCode, attemptId);
+    }
+
+    @Operation(summary = "Responder una pregunta",
+            description = "Se envía en cuanto el estudiante responde (o se le acaba el tiempo de la pregunta, "
+                    + "con `optionId` null), así lo respondido queda guardado aunque la historia cierre o se "
+                    + "pierda la conexión. Si la pregunta ya estaba respondida se conserva la primera respuesta.")
+    @ApiResponse(responseCode = "204", description = "Respuesta guardada")
+    @ApiResponse(responseCode = "400", description = "Pregunta o respuesta que no es de esta historia")
+    @ApiResponse(responseCode = "404", description = "No existe la historia o la participación")
+    @ApiResponse(responseCode = "409", description = "Aún no empezó o ya terminó")
+    @ApiResponse(responseCode = "410", description = "La historia ya cerró: no se aceptan más respuestas")
+    @PostMapping("/stories/{accessCode}/attempts/{attemptId}/answers")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void answer(
+            @Parameter(description = "Código de acceso (7 dígitos)") @PathVariable String accessCode,
+            @Parameter(description = "Id devuelto al entrar") @PathVariable Long attemptId,
+            @Valid @RequestBody AnswerSubmitRequest request) {
+        studentService.answer(accessCode, attemptId, request);
+    }
+
+    @Operation(summary = "Finalizar",
+            description = "Calcula el puntaje (0–20) en el servidor con lo respondido: las preguntas sin "
+                    + "responder quedan vacías y no suman. Funciona también después de que la historia cerró "
+                    + "(para ver el resultado) y se puede repetir.")
+    @ApiResponse(responseCode = "200", description = "Resultado del estudiante")
+    @ApiResponse(responseCode = "404", description = "No existe la historia o la participación")
+    @ApiResponse(responseCode = "409", description = "Aún no empezó")
+    @PostMapping("/stories/{accessCode}/attempts/{attemptId}/finish")
+    public AttemptResultResponse finish(
+            @Parameter(description = "Código de acceso (7 dígitos)") @PathVariable String accessCode,
+            @Parameter(description = "Id devuelto al entrar") @PathVariable Long attemptId) {
+        return studentService.finish(accessCode, attemptId);
     }
 }

@@ -1,0 +1,45 @@
+// Tema de Angular Material (solo lo usan el calendario y el selector de hora).
+// Toma los colores y la fuente de iRead para que se vean igual que el resto de la app.
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$orange-palette,
+        tertiary: mat.$blue-palette,
+        theme-type: light,
+      ),
+      typography: (
+        plain-family: (
+          'League Spartan',
+          Roboto,
+          Arial,
+          sans-serif,
+        ),
+        brand-family: (
+          'League Spartan',
+          Roboto,
+          Arial,
+          sans-serif,
+        ),
+      ),
+      density: 0,
+    )
+  );
+
+  // Colores exactos de la marca (ver @theme en styles.css)
+  @include mat.theme-overrides(
+    (
+      primary: #fd7900,
+      on-primary: #ffffff,
+      primary-container: #ffe0c7,
+      on-primary-container: #5a2600,
+      surface-container: #ffffff,
+      surface-container-high: #ffffff,
+      corner-large: 1rem,
+    )
+  );
+}

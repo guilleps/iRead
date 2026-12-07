@@ -23,18 +23,28 @@ import { ProblemDetail } from '../app/core/api/dto/problem-detail.dto';
 import {
   QuestionRequest,
   StoryRequest,
+  StartStoryRequest,
   StoryResponse,
   StoryResultsResponse,
   StorySummaryResponse,
+  WaitingRoomResponse,
 } from '../app/core/api/dto/story.dto';
-import { AttemptFinishRequest } from '../app/core/api/dto/student.dto';
+import {
+  AnswerSubmitRequest,
+  AttemptJoinRequest,
+  AttemptStartResponse,
+  AttemptStatusResponse,
+} from '../app/core/api/dto/student.dto';
 import { TeacherProfileRequest, TeacherResponse } from '../app/core/api/dto/teacher.dto';
 import { AuthSession } from '../app/core/auth/auth-session';
 import { toTeacherProfile } from '../app/core/api/mappers/teacher.mapper';
 
 const HOUR_MS = 3_600_000;
 const MAX_SCORE = 20;
-const SUBMISSION_GRACE_MS = 2 * 60_000;
+const MINUTE_MS = 60_000;
+/** Como `StudentAttempt.PRESENCE_TIMEOUT`: sin señales de vida, deja de figurar en la sala de espera. */
+const PRESENCE_TIMEOUT_MS = 15_000;
+const STORY_CLOSED = 'Esta historia no está disponible. Pídele a tu docente un nuevo código.';
 
 export const TEST_PASSWORD = 'secreta123';
 
@@ -68,8 +78,14 @@ interface FakeAttempt {
   correctCount: number;
   score: number;
   timeUp: boolean;
-  startedAt: string;
+  joinedAt: string;
+  /** Última señal de vida (ms). */
+  lastSeenAt: number;
+  /** `null` = sigue en la sala de espera. */
+  startedAt: string | null;
   finishedAt: string | null;
+  /** Respuestas guardadas una por una (optionId null = sin responder). */
+  answers: { questionId: number; optionId: number | null }[];
   consultedWords: { word: string; count: number }[];
 }
 
@@ -83,12 +99,13 @@ export interface SeedQuestion {
 
 export interface SeedStory {
   title: string;
-  accessWord: string;
+  /** Con sesión preparada (sala de espera) y este código; si no, aún no tiene código. */
+  accessCode?: string;
   mode?: ApiStoryMode;
-  durationHours?: number;
   questions?: SeedQuestion[];
-  /** Iniciada (abierta) al sembrarla. */
+  /** Iniciada (abierta) al sembrarla, por `durationMinutes` (60 por defecto). */
   started?: boolean;
+  durationMinutes?: number;
   /** Con portada (subida por el docente). */
   withCover?: boolean;
 }
@@ -177,10 +194,8 @@ export class FakeBackend {
     const cover = seed.withCover ? this.saveMedia(teacher.id, 'image/png') : null;
     const story = this.buildStory(teacher.id, {
       title: seed.title,
-      accessWord: seed.accessWord,
       mode: seed.mode ?? 'IMAGES',
       coverMediaId: cover?.id ?? null,
-      durationHours: seed.durationHours ?? 24,
       questions: questions.map((q) => ({
         questionText: q.questionText,
         mediaId: null,
@@ -189,17 +204,30 @@ export class FakeBackend {
       })),
     });
     this.stories.push({ teacherId: teacher.id, story });
-    if (seed.started) this.start(story);
+    if (seed.accessCode) this.prepareSession(story, seed.accessCode);
+    if (seed.started) this.start(story, { durationMinutes: seed.durationMinutes ?? 60 });
     return story;
+  }
+
+  /** Simula que el estudiante cerró la pestaña hace rato (sin señales de vida). */
+  expirePresence(attemptId: number): void {
+    const attempt = this.attempts.find((a) => a.id === attemptId);
+    if (attempt) attempt.lastSeenAt = Date.now() - PRESENCE_TIMEOUT_MS - 1;
   }
 
   findStory(id: number): StoryResponse | undefined {
     return this.stories.find((s) => s.story.id === id)?.story;
   }
 
-  findStoryByAccessWord(accessWord: string): StoryResponse | undefined {
-    const key = accessWord.trim().toLowerCase();
-    return this.stories.find((s) => s.story.accessWord.toLowerCase() === key)?.story;
+  findStoryByAccessCode(accessCode: string): StoryResponse | undefined {
+    return this.stories.find((s) => s.story.accessCode === accessCode)?.story;
+  }
+
+  /** Simula que el plazo de la historia ya venció. */
+  expire(story: StoryResponse): void {
+    story.open = false;
+    story.closesAt = new Date(Date.now() - 1000).toISOString();
+    this.refreshStatus(story);
   }
 
   // --- Enrutado ----------------------------------------------------------------
@@ -265,17 +293,25 @@ export class FakeBackend {
         return [200, this.list(this.auth(req))];
       case req.method === 'POST' && path === '/api/stories':
         return [201, this.create(this.auth(req), body)];
-      case !!(match = m(/^\/api\/stories\/(\d+)(\/\w+)?$/)):
+      case !!(match = m(/^\/api\/stories\/(\d+)(\/[\w-]+)?$/)):
         return this.storyAction(req, Number(match![1]), match![2] ?? '');
 
       // Estudiantes
       case req.method === 'POST' && path === '/api/student/access':
-        return [200, this.access((body as { accessWord: string }).accessWord)];
+        return [200, this.access((body as { accessCode: string }).accessCode)];
       case req.method === 'POST' && !!(match = m(/^\/api\/student\/stories\/([^/]+)\/attempts$/)):
-        return [201, this.startAttempt(decodeURIComponent(match![1]), body)];
+        return [201, this.join(decodeURIComponent(match![1]), body)];
       case req.method === 'POST' &&
-        !!(match = m(/^\/api\/student\/stories\/([^/]+)\/attempts\/(\d+)\/finish$/)):
-        return [200, this.finishAttempt(decodeURIComponent(match![1]), Number(match![2]), body)];
+        !!(match = m(
+          /^\/api\/student\/stories\/([^/]+)\/attempts\/(\d+)\/(heartbeat|start|answers|finish)$/,
+        )): {
+        const code = decodeURIComponent(match![1]);
+        const attemptId = Number(match![2]);
+        if (match![3] === 'heartbeat') return [200, this.heartbeat(code, attemptId)];
+        if (match![3] === 'start') return [200, this.startAttempt(code, attemptId)];
+        if (match![3] === 'answers') return [204, this.answer(code, attemptId, body)];
+        return [200, this.finishAttempt(code, attemptId)];
+      }
     }
     return fail(404, `Ruta no simulada: ${req.method} ${path}`);
   }
@@ -291,27 +327,40 @@ export class FakeBackend {
         return [200, story];
       case 'PUT ': {
         if (story.open) fail(409, 'No se puede editar una historia en curso');
-        if (this.attempts.some((a) => a.storyId === id)) {
+        if (this.started(id).length > 0) {
           fail(409, 'La historia ya tiene respuestas de estudiantes');
         }
         const request = req.body as StoryRequest;
-        this.ensureAccessWordFree(request.accessWord, id);
-        entry.story = { ...this.buildStory(teacher.id, request), id, createdAt: story.createdAt };
+        const { accessCode, status, active, open, startedAt, closesAt } = story;
+        entry.story = {
+          ...this.buildStory(teacher.id, request),
+          ...{ accessCode, status, active, open, startedAt, closesAt },
+          id,
+          createdAt: story.createdAt,
+        };
         return [200, entry.story];
       }
       case 'DELETE ':
         this.stories.splice(this.stories.indexOf(entry), 1);
         return [204, null];
+      case 'POST /access-code':
+        if (story.open)
+          fail(409, 'La historia está en curso; termínala antes de cambiar su código');
+        this.prepareSession(story, this.nextAccessCode());
+        return [200, story];
       case 'POST /start':
-        if (!story.open) this.start(story);
+        if (!story.open) this.start(story, req.body as StartStoryRequest);
         return [200, story];
       case 'POST /close':
         story.active = false;
         story.open = false;
         story.closesAt = new Date().toISOString();
+        this.refreshStatus(story);
         return [200, this.results(story)];
       case 'GET /results':
         return [200, this.results(story)];
+      case 'GET /waiting-room':
+        return [200, this.waitingRoom(story)];
     }
     return fail(404, 'Acción no simulada');
   }
@@ -460,15 +509,16 @@ export class FakeBackend {
       .map(({ story }) => ({
         id: story.id,
         title: story.title,
-        accessWord: story.accessWord,
+        accessCode: story.accessCode,
+        status: story.status,
         mode: story.mode,
         coverUrl: story.cover?.url ?? null,
-        durationHours: story.durationHours,
         active: story.active,
         open: story.open,
         closesAt: story.closesAt,
         questionCount: story.questions.length,
-        studentCount: this.attempts.filter((a) => a.storyId === story.id).length,
+        studentCount: this.started(story.id).length,
+        waitingCount: this.waiting(story).length,
         createdAt: story.createdAt,
       }))
       .reverse();
@@ -476,7 +526,6 @@ export class FakeBackend {
 
   private create(teacher: FakeTeacher, request: StoryRequest): StoryResponse {
     this.validate(request);
-    this.ensureAccessWordFree(request.accessWord);
     const story = this.buildStory(teacher.id, request);
     this.stories.push({ teacherId: teacher.id, story });
     return story;
@@ -496,20 +545,15 @@ export class FakeBackend {
     if (Object.keys(errors).length) fail(400, 'Revisa los campos marcados.', errors);
   }
 
-  private ensureAccessWordFree(accessWord: string, exceptId?: number): void {
-    const taken = this.findStoryByAccessWord(accessWord);
-    if (taken && taken.id !== exceptId) fail(409, 'La palabra de acceso ya está en uso');
-  }
-
   private buildStory(teacherId: number, request: StoryRequest): StoryResponse {
     const now = new Date().toISOString();
     return {
       id: this.id(),
       title: request.title,
-      accessWord: request.accessWord,
+      accessCode: null,
+      status: 'NOT_STARTED',
       mode: request.mode,
       cover: this.mediaById(request.coverMediaId),
-      durationHours: request.durationHours,
       active: false,
       open: false,
       startedAt: null,
@@ -527,16 +571,68 @@ export class FakeBackend {
     };
   }
 
-  private start(story: StoryResponse): void {
+  /** Como `AccessCodeGenerator`: 7 dígitos, sin cero inicial, únicos. */
+  private nextAccessCode(): string {
+    let code: string;
+    do {
+      code = String(1_000_000 + Math.floor(Math.random() * 9_000_000));
+    } while (this.findStoryByAccessCode(code));
+    return code;
+  }
+
+  private prepareSession(story: StoryResponse, accessCode: string): void {
+    // Quienes esperaban con el código anterior salen de la sala de espera.
+    this.attempts
+      .filter((a) => a.storyId === story.id && a.startedAt === null)
+      .forEach((a) => this.attempts.splice(this.attempts.indexOf(a), 1));
+    Object.assign(story, {
+      accessCode,
+      active: false,
+      open: false,
+      startedAt: null,
+      closesAt: null,
+    });
+    this.refreshStatus(story);
+  }
+
+  private start(story: StoryResponse, request: StartStoryRequest): void {
     const now = Date.now();
-    story.active = true;
-    story.open = true;
-    story.startedAt = new Date(now).toISOString();
-    story.closesAt = new Date(now + story.durationHours * HOUR_MS).toISOString();
+    const closesAt = request.closesAt
+      ? Date.parse(request.closesAt)
+      : now + (request.durationMinutes ?? 0) * MINUTE_MS;
+    if (closesAt - now < 5 * MINUTE_MS || closesAt - now > 30 * 24 * HOUR_MS) {
+      fail(400, 'La historia debe quedar disponible entre 5 minutos y 30 días desde ahora');
+    }
+    if (!(story.accessCode && story.startedAt === null)) {
+      this.prepareSession(story, this.nextAccessCode());
+    }
+    Object.assign(story, {
+      active: true,
+      open: true,
+      startedAt: new Date(now).toISOString(),
+      closesAt: new Date(closesAt).toISOString(),
+    });
+    this.refreshStatus(story);
+  }
+
+  private refreshStatus(story: StoryResponse): void {
+    story.status = story.open
+      ? 'OPEN'
+      : story.accessCode && story.startedAt === null
+        ? 'WAITING'
+        : story.startedAt
+          ? 'CLOSED'
+          : 'NOT_STARTED';
   }
 
   private results(story: StoryResponse): StoryResultsResponse {
-    const attempts = this.attempts.filter((a) => a.storyId === story.id);
+    // Cerrada: quienes seguían respondiendo quedan con lo que alcanzaron a responder.
+    if (!story.open) {
+      this.started(story.id)
+        .filter((a) => !a.finished)
+        .forEach((a) => this.finalize(a, story, true));
+    }
+    const attempts = this.started(story.id);
     const finished = attempts.filter((a) => a.finished);
     const words = new Map<string, number>();
     attempts
@@ -564,7 +660,7 @@ export class FakeBackend {
         totalQuestions: story.questions.length,
         score: a.score,
         timeUp: a.timeUp,
-        startedAt: a.startedAt,
+        startedAt: a.startedAt!,
         finishedAt: a.finishedAt,
         consultedWords: a.consultedWords,
       })),
@@ -576,8 +672,11 @@ export class FakeBackend {
 
   // --- Estudiantes ------------------------------------------------------------------
 
-  private access(accessWord: string) {
-    const story = this.openOrWaiting(accessWord);
+  private access(accessCode: string) {
+    if (!/^\d{7}$/.test(accessCode ?? '')) {
+      fail(400, 'Revisa los campos marcados.', { accessCode: 'El código tiene 7 dígitos' });
+    }
+    const story = this.openOrWaiting(accessCode);
     return {
       title: story.title,
       mode: story.mode,
@@ -588,36 +687,98 @@ export class FakeBackend {
     };
   }
 
-  private openOrWaiting(accessWord: string): StoryResponse {
-    const story =
-      this.findStoryByAccessWord(accessWord) ??
-      fail(404, 'El código no corresponde a ninguna historia');
-    if (!story.open && story.startedAt !== null) {
-      fail(410, 'Esta historia no está disponible. Pídele a tu docente un nuevo código.');
-    }
+  private byCode(accessCode: string): StoryResponse {
+    return (
+      this.findStoryByAccessCode(accessCode) ??
+      fail(404, 'El código no corresponde a ninguna historia')
+    );
+  }
+
+  private openOrWaiting(accessCode: string): StoryResponse {
+    const story = this.byCode(accessCode);
+    if (!this.acceptsStudents(story)) fail(410, STORY_CLOSED);
     return story;
   }
 
-  private startAttempt(accessWord: string, { studentName }: { studentName: string }) {
-    const story = this.openOrWaiting(accessWord);
-    if (!story.open)
-      fail(410, 'Esta historia no está disponible. Pídele a tu docente un nuevo código.');
+  private acceptsStudents(story: StoryResponse): boolean {
+    return story.open || (story.accessCode !== null && story.startedAt === null);
+  }
+
+  private started(storyId: number): FakeAttempt[] {
+    return this.attempts.filter((a) => a.storyId === storyId && a.startedAt !== null);
+  }
+
+  private waiting(story: StoryResponse): FakeAttempt[] {
+    if (!this.acceptsStudents(story)) return [];
+    const since = Date.now() - PRESENCE_TIMEOUT_MS;
+    return this.attempts.filter(
+      (a) => a.storyId === story.id && a.startedAt === null && a.lastSeenAt > since,
+    );
+  }
+
+  private waitingRoom(story: StoryResponse): WaitingRoomResponse {
+    const students = this.waiting(story).map((a) => ({
+      attemptId: a.id,
+      studentName: a.studentName,
+      joinedAt: a.joinedAt,
+    }));
+    return { storyId: story.id, open: story.open, waitingCount: students.length, students };
+  }
+
+  private findAttempt(story: StoryResponse, attemptId: number): FakeAttempt {
+    return (
+      this.attempts.find((a) => a.id === attemptId && a.storyId === story.id) ??
+      fail(404, `No existe la participación ${attemptId}`)
+    );
+  }
+
+  private status(attempt: FakeAttempt, story: StoryResponse): AttemptStatusResponse {
+    return {
+      attemptId: attempt.id,
+      studentName: attempt.studentName,
+      open: story.open,
+      closesAt: story.closesAt,
+    };
+  }
+
+  private join(accessCode: string, { studentName }: AttemptJoinRequest): AttemptStatusResponse {
+    const story = this.openOrWaiting(accessCode);
+    const now = new Date();
     const attempt: FakeAttempt = {
       id: this.id(),
       storyId: story.id,
-      studentName,
+      studentName: studentName.trim(),
       finished: false,
       correctCount: 0,
       score: 0,
       timeUp: false,
-      startedAt: new Date().toISOString(),
+      joinedAt: now.toISOString(),
+      lastSeenAt: now.getTime(),
+      startedAt: null,
       finishedAt: null,
+      answers: [],
       consultedWords: [],
     };
     this.attempts.push(attempt);
+    return this.status(attempt, story);
+  }
+
+  private heartbeat(accessCode: string, attemptId: number): AttemptStatusResponse {
+    const story = this.openOrWaiting(accessCode);
+    const attempt = this.findAttempt(story, attemptId);
+    attempt.lastSeenAt = Date.now();
+    return this.status(attempt, story);
+  }
+
+  private startAttempt(accessCode: string, attemptId: number): AttemptStartResponse {
+    const story = this.openOrWaiting(accessCode);
+    if (!story.open) fail(410, STORY_CLOSED);
+    const attempt = this.findAttempt(story, attemptId);
+    if (attempt.finished) fail(409, 'Ya enviaste tus respuestas');
+    attempt.startedAt ??= new Date().toISOString();
     return {
       attemptId: attempt.id,
-      studentName,
+      studentName: attempt.studentName,
       story: {
         title: story.title,
         mode: story.mode,
@@ -628,23 +789,36 @@ export class FakeBackend {
           options: q.options.map((o) => ({ ...o, correct: null })),
         })),
       },
+      answeredQuestionIds: attempt.answers.map((a) => a.questionId),
     };
   }
 
-  private finishAttempt(accessWord: string, attemptId: number, request: AttemptFinishRequest) {
-    const story =
-      this.findStoryByAccessWord(accessWord) ??
-      fail(404, 'El código no corresponde a ninguna historia');
-    const attempt =
-      this.attempts.find((a) => a.id === attemptId && a.storyId === story.id) ??
-      fail(404, `No existe la participación ${attemptId}`);
+  private answer(accessCode: string, attemptId: number, request: AnswerSubmitRequest): null {
+    const story = this.byCode(accessCode);
+    if (!story.open) fail(410, STORY_CLOSED);
+    const attempt = this.findAttempt(story, attemptId);
+    if (attempt.startedAt === null) fail(409, 'Aún no has empezado la historia');
     if (attempt.finished) fail(409, 'Ya enviaste tus respuestas');
-    if (!story.closesAt || Date.now() > Date.parse(story.closesAt) + SUBMISSION_GRACE_MS) {
-      fail(410, 'Esta historia no está disponible. Pídele a tu docente un nuevo código.');
+    const question =
+      story.questions.find((q) => q.id === request.questionId) ??
+      fail(400, `La pregunta ${request.questionId} no es de esta historia`);
+    if (request.optionId !== null && !question.options.some((o) => o.id === request.optionId)) {
+      fail(400, `La respuesta ${request.optionId} no corresponde a la pregunta ${question.id}`);
     }
+    if (attempt.answers.some((a) => a.questionId === question.id)) return null; // reintento
+    attempt.answers.push({ questionId: question.id, optionId: request.optionId });
+    request.consultedWords.forEach(({ word, count }) => {
+      const found = attempt.consultedWords.find((w) => w.word === word);
+      if (found) found.count += count;
+      else attempt.consultedWords.push({ word, count });
+    });
+    return null;
+  }
 
-    const total = story.questions.length;
-    const correct = request.answers.filter((answer) =>
+  /** Puntaje con lo respondido; lo que falta queda vacío y no suma. */
+  private finalize(attempt: FakeAttempt, story: StoryResponse, timeUp: boolean): void {
+    if (attempt.finished) return;
+    const correct = attempt.answers.filter((answer) =>
       story.questions
         .find((q) => q.id === answer.questionId)
         ?.options.some((o) => o.id === answer.optionId && o.correct),
@@ -652,20 +826,29 @@ export class FakeBackend {
     Object.assign(attempt, {
       finished: true,
       correctCount: correct,
-      score: round1((correct * MAX_SCORE) / total),
-      timeUp: request.timeUp,
+      score: round1((correct * MAX_SCORE) / story.questions.length),
+      timeUp,
       finishedAt: new Date().toISOString(),
-      consultedWords: request.consultedWords,
     });
+  }
+
+  private finishAttempt(accessCode: string, attemptId: number) {
+    const story = this.byCode(accessCode);
+    const attempt = this.findAttempt(story, attemptId);
+    if (attempt.startedAt === null) fail(409, 'Aún no has empezado la historia');
+    this.finalize(attempt, story, !story.open);
+    const total = story.questions.length;
+    const answered = attempt.answers.filter((a) => a.optionId !== null).length;
     return {
       attemptId,
       studentName: attempt.studentName,
-      correctCount: correct,
-      incorrectCount: total - correct,
+      correctCount: attempt.correctCount,
+      incorrectCount: answered - attempt.correctCount,
+      unansweredCount: total - answered,
       totalQuestions: total,
       score: attempt.score,
       maxScore: MAX_SCORE,
-      timeUp: request.timeUp,
+      timeUp: attempt.timeUp,
     };
   }
 

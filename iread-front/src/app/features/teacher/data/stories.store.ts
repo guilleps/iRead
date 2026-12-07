@@ -2,7 +2,14 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { errorMessage } from '../../../core/api/api-error';
 import { StoriesApi } from '../../../core/api/clients/stories.api';
-import { Story, StoryDraft, StoryResults, StorySummary } from '../../../shared/models/story.model';
+import {
+  Availability,
+  Story,
+  StoryDraft,
+  StoryResults,
+  StorySummary,
+  WaitingRoom,
+} from '../../../shared/models/story.model';
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -21,7 +28,7 @@ export class StoriesStore {
   readonly loading = computed(() => this.status() === 'loading');
   readonly loadError = signal<string | null>(null);
 
-  /** Vuelve a pedir el listado (los contadores cambian mientras los estudiantes responden). */
+  /** Pide el listado mostrando el estado de carga (al entrar a "Mis historias"). */
   async load(): Promise<void> {
     this.status.set('loading');
     this.loadError.set(null);
@@ -31,6 +38,19 @@ export class StoriesStore {
     } catch (error) {
       this.loadError.set(errorMessage(error, 'No se pudieron cargar tus historias.'));
       this.status.set('error');
+    }
+  }
+
+  /**
+   * Actualiza el listado en segundo plano (contadores de la sala de espera y de estudiantes).
+   * Si falla, se conserva lo último que se mostró: el polling lo reintentará.
+   */
+  async refresh(): Promise<void> {
+    if (this.status() !== 'ready') return;
+    try {
+      this.list.set(await firstValueFrom(this.api.list()));
+    } catch {
+      // Sin conexión momentánea: se mantiene el último listado.
     }
   }
 
@@ -51,12 +71,20 @@ export class StoriesStore {
     this.list.update((list) => list.filter((story) => story.id !== id));
   }
 
-  start(id: number): Promise<Story> {
-    return firstValueFrom(this.api.start(id));
+  prepareSession(id: number): Promise<Story> {
+    return firstValueFrom(this.api.prepareSession(id));
+  }
+
+  start(id: number, availability: Availability): Promise<Story> {
+    return firstValueFrom(this.api.start(id, availability));
   }
 
   close(id: number): Promise<StoryResults> {
     return firstValueFrom(this.api.close(id));
+  }
+
+  waitingRoom(id: number): Promise<WaitingRoom> {
+    return firstValueFrom(this.api.waitingRoom(id));
   }
 
   results(id: number): Promise<StoryResults> {

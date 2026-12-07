@@ -1,16 +1,18 @@
 import {
   Attempt,
+  AttemptAnswer,
   AttemptResult,
-  AttemptSubmission,
+  AttemptStatus,
   StoryAccess,
   StudentQuestion,
 } from '../../../shared/models/student.model';
 import { fromApiStoryMode } from '../api-enums';
 import { QuestionResponse } from '../dto/story.dto';
 import {
-  AttemptFinishRequest,
+  AnswerSubmitRequest,
   AttemptResultResponse,
   AttemptStartResponse,
+  AttemptStatusResponse,
   StoryAccessResponse,
 } from '../dto/student.dto';
 import { toOptionalMedia } from './media.mapper';
@@ -19,6 +21,8 @@ export const toStoryAccess = (dto: StoryAccessResponse): StoryAccess => ({
   ...dto,
   mode: fromApiStoryMode(dto.mode),
 });
+
+export const toAttemptStatus = (dto: AttemptStatusResponse): AttemptStatus => ({ ...dto });
 
 const toStudentQuestion = (dto: QuestionResponse): StudentQuestion => ({
   id: dto.id,
@@ -41,12 +45,13 @@ export const toAttempt = (dto: AttemptStartResponse): Attempt => ({
       .sort((a, b) => a.position - b.position)
       .map(toStudentQuestion),
   },
+  answeredQuestionIds: [...dto.answeredQuestionIds],
 });
 
-export const toAttemptFinishRequest = (submission: AttemptSubmission): AttemptFinishRequest => ({
-  answers: submission.answers.map((a) => ({ questionId: a.questionId, optionId: a.optionId })),
-  consultedWords: submission.consultedWords.map((w) => ({ word: w.word, count: w.count })),
-  timeUp: submission.timeUp,
+export const toAnswerRequest = (answer: AttemptAnswer): AnswerSubmitRequest => ({
+  questionId: answer.questionId,
+  optionId: answer.optionId,
+  consultedWords: answer.consultedWords.map((w) => ({ word: w.word, count: w.count })),
 });
 
 export const toAttemptResult = (dto: AttemptResultResponse): AttemptResult => ({ ...dto });

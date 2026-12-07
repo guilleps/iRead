@@ -28,7 +28,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
       'iRead permite a los docentes:',
       [
         'Crear historias con imágenes o videos y preguntas de opción múltiple.',
-        'Compartir cada historia con sus estudiantes mediante una palabra de acceso, un enlace directo o un código QR.',
+        'Compartir cada historia con sus estudiantes mediante un código de acceso, un enlace directo o un código QR.',
         'Definir durante cuánto tiempo la historia está disponible (hasta 2 días) y revisar los resultados de sus estudiantes.',
       ],
       'Los estudiantes acceden a las historias que su docente comparte, sin necesidad de crear una cuenta.',
@@ -41,7 +41,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
       'iRead tiene dos tipos de usuarios:',
       [
         'Docentes: personas mayores de edad que crean una cuenta para crear y administrar historias, ya sea a título personal (docente independiente) o en representación de una institución educativa.',
-        'Estudiantes: participan en las historias ingresando la palabra de acceso y su nombre. Pueden ser menores de edad.',
+        'Estudiantes: participan en las historias ingresando el código de acceso y su nombre. Pueden ser menores de edad.',
       ],
       'Cuando los estudiantes son menores de edad, el docente o la institución educativa es responsable de contar con la autorización de sus padres, madres o tutores para que participen, conforme a la normativa aplicable y a las políticas de su institución.',
     ],

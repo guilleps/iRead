@@ -9,15 +9,21 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
-/** Respuesta de un estudiante a una pregunta (option null = no respondió). */
+/**
+ * Respuesta de un estudiante a una pregunta (option null = no respondió: se le acabó el tiempo
+ * de la pregunta o la historia cerró antes de que llegara a ella). Una por pregunta.
+ */
 @Entity
-@Table(name = "student_answer")
+@Table(name = "student_answer",
+        uniqueConstraints = @UniqueConstraint(name = "uk_answer_attempt_question",
+                columnNames = {"attempt_id", "question_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StudentAnswer {

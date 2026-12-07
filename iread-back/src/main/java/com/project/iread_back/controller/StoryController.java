@@ -1,9 +1,11 @@
 package com.project.iread_back.controller;
 
+import com.project.iread_back.controller.request.StartStoryRequest;
 import com.project.iread_back.controller.request.StoryRequest;
 import com.project.iread_back.controller.response.StoryResponse;
 import com.project.iread_back.controller.response.StoryResultsResponse;
 import com.project.iread_back.controller.response.StorySummaryResponse;
+import com.project.iread_back.controller.response.WaitingRoomResponse;
 import com.project.iread_back.security.CurrentTeacher;
 import com.project.iread_back.service.StoryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,11 +40,11 @@ public class StoryController {
     @Operation(summary = "Crear historia",
             description = "Entre 2 y 20 preguntas, cada una con 2 a 10 respuestas y exactamente una correcta. "
                     + "Las escenas deben coincidir con el modo (IMAGES → imágenes, VIDEOS → videos) y la "
-                    + "portada debe ser una imagen. Se crea cerrada; se abre con /start.")
+                    + "portada debe ser una imagen. Se crea sin código: se genera al preparar la sesión "
+                    + "(/access-code) o al iniciarla (/start).")
     @ApiResponse(responseCode = "201", description = "Historia creada")
     @ApiResponse(responseCode = "400", description = "Datos inválidos o archivos que no corresponden")
     @ApiResponse(responseCode = "404", description = "Algún archivo no existe o no es del docente")
-    @ApiResponse(responseCode = "409", description = "La palabra de acceso ya está en uso")
     @PostMapping
     public ResponseEntity<StoryResponse> create(@CurrentTeacher Long teacherId,
                                                 @Valid @RequestBody StoryRequest request) {
@@ -54,7 +56,9 @@ public class StoryController {
         return ResponseEntity.created(location).body(created);
     }
 
-    @Operation(summary = "Listar mis historias", description = "De la más reciente a la más antigua.")
+    @Operation(summary = "Listar mis historias",
+            description = "De la más reciente a la más antigua. `waitingCount` = estudiantes en la sala de "
+                    + "espera ahora mismo; `studentCount` = estudiantes que empezaron a responder.")
     @ApiResponse(responseCode = "200", description = "Historias del docente")
     @GetMapping
     public List<StorySummaryResponse> findAll(@CurrentTeacher Long teacherId) {
@@ -75,7 +79,7 @@ public class StoryController {
     @ApiResponse(responseCode = "200", description = "Historia actualizada")
     @ApiResponse(responseCode = "400", description = "Datos inválidos")
     @ApiResponse(responseCode = "404", description = "No existe o no es del docente")
-    @ApiResponse(responseCode = "409", description = "Está abierta, ya tiene respuestas o la palabra está en uso")
+    @ApiResponse(responseCode = "409", description = "Está abierta o ya tiene respuestas")
     @PutMapping("/{storyId}")
     public StoryResponse update(@CurrentTeacher Long teacherId, @PathVariable Long storyId,
                                 @Valid @RequestBody StoryRequest request) {
@@ -92,18 +96,44 @@ public class StoryController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Preparar sesión (nuevo código)",
+            description = "Genera un código de acceso de 7 dígitos, único entre todas las historias. "
+                    + "Desde ese momento los estudiantes pueden entrar a la sala de espera. Llamarlo otra "
+                    + "vez cambia el código: quienes esperaban con el anterior tienen que volver a entrar.")
+    @ApiResponse(responseCode = "200", description = "Historia con su nuevo código (status WAITING)")
+    @ApiResponse(responseCode = "404", description = "No existe o no es del docente")
+    @ApiResponse(responseCode = "409", description = "La historia está en curso")
+    @PostMapping("/{storyId}/access-code")
+    public StoryResponse prepareSession(@CurrentTeacher Long teacherId, @PathVariable Long storyId) {
+        return storyService.prepareSession(teacherId, storyId);
+    }
+
     @Operation(summary = "Iniciar historia",
-            description = "La abre para los estudiantes durante `durationHours`. Si ya está abierta no cambia nada.")
+            description = "La abre para los estudiantes durante `durationMinutes` o hasta `closesAt` "
+                    + "(entre 5 minutos y 30 días). Si no había una sesión preparada genera el código. "
+                    + "Si ya está abierta no cambia nada.")
     @ApiResponse(responseCode = "200", description = "Historia abierta")
+    @ApiResponse(responseCode = "400", description = "Duración o fecha de cierre fuera de rango")
     @ApiResponse(responseCode = "404", description = "No existe o no es del docente")
     @PostMapping("/{storyId}/start")
-    public StoryResponse start(@CurrentTeacher Long teacherId, @PathVariable Long storyId) {
-        return storyService.start(teacherId, storyId);
+    public StoryResponse start(@CurrentTeacher Long teacherId, @PathVariable Long storyId,
+                               @Valid @RequestBody StartStoryRequest request) {
+        return storyService.start(teacherId, storyId, request);
+    }
+
+    @Operation(summary = "Ver sala de espera",
+            description = "Estudiantes que ingresaron su nombre y esperan a que la historia empiece "
+                    + "(por orden de llegada). Pensado para consultarse cada pocos segundos.")
+    @ApiResponse(responseCode = "200", description = "Estudiantes en la sala de espera")
+    @ApiResponse(responseCode = "404", description = "No existe o no es del docente")
+    @GetMapping("/{storyId}/waiting-room")
+    public WaitingRoomResponse waitingRoom(@CurrentTeacher Long teacherId, @PathVariable Long storyId) {
+        return storyService.waitingRoom(teacherId, storyId);
     }
 
     @Operation(summary = "Cerrar historia y ver resultados",
-            description = "Los estudiantes ya no pueden entrar; quienes estaban respondiendo tienen 2 minutos "
-                    + "para enviar sus respuestas.")
+            description = "Los estudiantes ya no pueden entrar ni seguir respondiendo: a quienes no "
+                    + "terminaron se les toma lo que alcanzaron a responder (lo demás queda vacío).")
     @ApiResponse(responseCode = "200", description = "Resultados de la historia")
     @ApiResponse(responseCode = "404", description = "No existe o no es del docente")
     @PostMapping("/{storyId}/close")

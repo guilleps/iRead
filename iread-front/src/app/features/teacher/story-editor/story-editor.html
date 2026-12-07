@@ -22,67 +22,13 @@
           >
         }
       </div>
-      <p class="text-sm text-gray-500">
-        Comparte la palabra de acceso con tus estudiantes para que se unan.
-      </p>
+      <p class="text-sm text-gray-500">El código de acceso se genera al iniciar la historia.</p>
     </div>
-    <div class="grid gap-5 md:grid-cols-2">
-      <app-form-field
-        label="Título"
-        placeholder="Ingresa un título creativo"
-        [control]="details.controls.title"
-      />
-      <app-form-field
-        label="Palabra de acceso"
-        placeholder="Entre 5 y 30 caracteres"
-        autocomplete="off"
-        [control]="details.controls.accessWord"
-      />
-    </div>
-
-    <!-- Disponibilidad -->
-    <fieldset class="mt-5">
-      <legend class="form-label">Disponible durante <span class="text-red-600">*</span></legend>
-      <p class="mb-3 text-sm text-gray-500">
-        Desde que inicies la historia, tus estudiantes podrán responderla durante este tiempo
-        (máximo 2 días).
-      </p>
-      <div class="flex flex-wrap items-center gap-2">
-        @for (hours of durationPresets; track hours) {
-          <button
-            type="button"
-            class="cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition"
-            [class]="
-              details.controls.durationHours.value === hours
-                ? 'bg-black text-white ring-black'
-                : 'bg-white text-gray-700 ring-gray-200 hover:ring-gray-400'
-            "
-            [attr.aria-pressed]="details.controls.durationHours.value === hours"
-            (click)="setDuration(hours)"
-          >
-            {{ formatDuration(hours) }}
-          </button>
-        }
-        <label class="ml-1 flex items-center gap-2 text-sm text-gray-600">
-          u otro:
-          <input
-            type="number"
-            class="input-box w-20 py-1.5 text-center"
-            [min]="minDuration"
-            [max]="maxDuration"
-            step="1"
-            aria-label="Horas de disponibilidad"
-            [formControl]="details.controls.durationHours"
-          />
-          horas
-        </label>
-      </div>
-      @if (details.controls.durationHours.invalid) {
-        <p class="mt-2 text-sm font-medium text-red-600" role="alert">
-          Indica entre {{ minDuration }} y {{ maxDuration }} horas (máximo 2 días).
-        </p>
-      }
-    </fieldset>
+    <app-form-field
+      label="Título"
+      placeholder="Ingresa un título creativo"
+      [control]="details.controls.title"
+    />
   </div>
 
   <!-- Editor de la historia -->
@@ -154,7 +100,36 @@
       <div class="mx-auto w-full max-w-[450px] flex-1">
         <div class="mb-4 flex items-center justify-between gap-3">
           <h2 class="text-2xl font-bold">FORMULARIO:</h2>
-          <span class="text-sm text-gray-500">{{ page() }} de {{ total() }}</span>
+          <div class="flex items-center gap-3">
+            <span class="text-sm text-gray-500">{{ page() }} de {{ total() }}</span>
+            <button
+              type="button"
+              class="icon-btn icon-btn-danger"
+              [attr.aria-label]="'Eliminar pregunta ' + page()"
+              [title]="
+                total() <= minQuestions
+                  ? 'La historia debe tener al menos ' + minQuestions + ' preguntas'
+                  : 'Eliminar pregunta ' + page()
+              "
+              [disabled]="total() <= minQuestions || mediaBusy()"
+              (click)="removeQuestion()"
+            >
+              <svg
+                class="size-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke-width="2"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
+                />
+              </svg>
+            </button>
+          </div>
         </div>
 
         <label class="mb-1 block font-bold" for="questionText">Pregunta {{ page() }}:</label>
@@ -213,26 +188,9 @@
         </div>
       </div>
 
-      <button
-        type="button"
-        class="mt-6 cursor-pointer self-start text-sm font-medium text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline"
-        [disabled]="total() <= minQuestions || mediaBusy()"
-        [title]="
-          total() <= minQuestions
-            ? 'La historia debe tener al menos ' + minQuestions + ' preguntas'
-            : ''
-        "
-        (click)="removeQuestion()"
-      >
-        Eliminar pregunta {{ page() }}
-      </button>
-      @if (total() <= minQuestions) {
-        <p class="text-xs text-gray-400">Mínimo {{ minQuestions }} preguntas por historia.</p>
-      }
-
       @if (detailsError()) {
         <p class="mt-6 text-right text-sm font-medium text-red-600" role="alert">
-          Completa el título, la palabra de acceso y la disponibilidad para guardar.
+          Completa el título para guardar.
         </p>
       } @else if (incompleteQuestion(); as number) {
         <p class="mt-6 text-right text-sm font-medium text-red-600" role="alert">
@@ -338,10 +296,11 @@
   (closed)="goTo(urls.teacher.stories)"
 >
   @if (savedStory(); as story) {
-    <p class="mb-5 text-gray-600">
-      Comparte <strong>{{ story.title }}</strong> con tus estudiantes:
+    <p class="text-gray-600">
+      <strong>{{ story.title }}</strong> está lista. Al iniciarla se genera un código de
+      {{ codeLength }} números para que tus estudiantes se unan, y eliges cuánto tiempo estará
+      disponible.
     </p>
-    <app-share-story [story]="story" />
   }
   <button
     dialog-actions
