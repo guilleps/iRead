@@ -22,11 +22,13 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -299,6 +301,26 @@ class StoryFlowIntegrationTest {
         }
         mvc.perform(get("/api/stories/" + storyId).header(TEACHER, teacherId))
                 .andExpect(jsonPath("$.status").value("NOT_STARTED"));
+    }
+
+    @Test
+    void locationUsesThePublicUrlBehindAProxy() throws Exception {
+        String teacherId = registerTeacher();
+
+        // Sin proxy: la URL con la que llegó la petición
+        mvc.perform(post("/api/stories").header(TEACHER, teacherId)
+                        .contentType(MediaType.APPLICATION_JSON).content(storyBody(null)))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", startsWith("http://localhost/api/stories/")));
+
+        // Detrás del proxy HTTPS del hosting: la URL pública, no la interna
+        mvc.perform(post("/api/stories").header(TEACHER, teacherId)
+                        .header("X-Forwarded-Proto", "https")
+                        .header("X-Forwarded-Host", "api.iread.test")
+                        .header("X-Forwarded-Port", "443")
+                        .contentType(MediaType.APPLICATION_JSON).content(storyBody(null)))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", startsWith("https://api.iread.test/api/stories/")));
     }
 
     @Test
