@@ -45,6 +45,16 @@ public interface StudentAttemptRepository extends JpaRepository<StudentAttempt, 
             group by a.story.id""")
     List<StoryAttemptCounts> countByTeacher(@Param("teacherId") Long teacherId, @Param("since") Instant since);
 
+    /**
+     * Participantes activos de la sesión: en la sala de espera (con señales de vida después de
+     * {@code since}) o respondiendo. Los de sesiones anteriores ya terminaron al cerrarse la historia.
+     */
+    @Query("""
+            select count(a) from StudentAttempt a
+            where a.story.id = :storyId and a.finishedAt is null
+              and (a.startedAt is not null or a.lastSeenAt > :since)""")
+    long countActive(@Param("storyId") Long storyId, @Param("since") Instant since);
+
     /** Empezaron a responder y aún no terminan (se cierran al terminar la historia). */
     @Query("""
             select a from StudentAttempt a

@@ -88,8 +88,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.FORBIDDEN, "Acceso denegado", "No tienes permiso para esta acción.");
     }
 
-    @ExceptionHandler(TooManyLoginAttemptsException.class)
-    public ResponseEntity<ProblemDetail> handleTooManyAttempts(TooManyLoginAttemptsException ex) {
+    /** Límite de uso superado (inicio de sesión o rate limiting por IP). */
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, ex.getRetryAfter().toSeconds())))
                 .body(problem(HttpStatus.TOO_MANY_REQUESTS, "Demasiados intentos", ex.getMessage()));

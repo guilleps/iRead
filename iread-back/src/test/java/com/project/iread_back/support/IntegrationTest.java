@@ -10,12 +10,15 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Contexto completo contra la base de Docker, con un secreto JWT propio de los tests
- * y los correos capturados en memoria (no se envían).
+ * Contexto completo contra la base de Docker, con un secreto JWT propio de los tests,
+ * los correos capturados en memoria (no se envían) y sin límites de uso por IP.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "app.jwt.secret=" + IntegrationTest.JWT_SECRET)
+@SpringBootTest(properties = {
+        "app.jwt.secret=" + IntegrationTest.JWT_SECRET,
+        // Todos los tests llegan desde la misma IP: los límites se prueban en RateLimitIntegrationTest.
+        "app.rate-limit.enabled=false"})
 @AutoConfigureMockMvc
 @Import({TestMailConfig.class, AuthClient.class})
 public @interface IntegrationTest {

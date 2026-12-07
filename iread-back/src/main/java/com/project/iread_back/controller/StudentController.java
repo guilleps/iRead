@@ -39,6 +39,7 @@ public class StudentController {
     @ApiResponse(responseCode = "200", description = "Historia abierta o esperando a que el docente la inicie")
     @ApiResponse(responseCode = "404", description = "El código no corresponde a ninguna historia")
     @ApiResponse(responseCode = "410", description = "La historia ya cerró")
+    @ApiResponse(responseCode = "429", description = "Demasiados códigos incorrectos desde esta IP; ver Retry-After")
     @PostMapping("/access")
     public StoryAccessResponse access(@Valid @RequestBody StoryAccessRequest request) {
         return studentService.access(request.accessCode());
@@ -51,7 +52,9 @@ public class StudentController {
     @ApiResponse(responseCode = "201", description = "Estudiante en la sala de espera")
     @ApiResponse(responseCode = "400", description = "Nombre inválido")
     @ApiResponse(responseCode = "404", description = "El código no corresponde a ninguna historia")
+    @ApiResponse(responseCode = "409", description = "La historia ya tiene el máximo de estudiantes conectados")
     @ApiResponse(responseCode = "410", description = "La historia ya cerró")
+    @ApiResponse(responseCode = "429", description = "Demasiados ingresos o códigos incorrectos desde esta IP; ver Retry-After")
     @PostMapping("/stories/{accessCode}/attempts")
     @ResponseStatus(HttpStatus.CREATED)
     public AttemptStatusResponse join(

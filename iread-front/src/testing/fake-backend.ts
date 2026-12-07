@@ -115,6 +115,8 @@ class ApiFailure {
     readonly status: number,
     readonly detail: string,
     readonly errors?: Record<string, string>,
+    /** Segundos de la cabecera Retry-After (429). */
+    readonly retryAfter?: number,
   ) {}
 }
 
@@ -136,6 +138,13 @@ export class FakeBackend {
   readonly deletedByBackend: number[] = [];
   /** Peticiones recibidas ("METHOD /ruta"), para verificar el tráfico. */
   readonly requests: string[] = [];
+  /**
+   * Rate limiting del acceso con código (como el backend: solo cuentan los códigos incorrectos).
+   * `Infinity` = sin límite.
+   */
+  accessFailureLimit = Infinity;
+  accessRetryAfterSeconds = 10;
+  private accessFailures = 0;
 
   private readonly accessTokens = new Map<string, number>();
   private readonly confirmationTokens = new Map<string, number>();
@@ -251,7 +260,10 @@ export class FakeBackend {
             status: error.status,
             error: problem,
             url: req.url,
-            headers: new HttpHeaders({ 'Content-Type': 'application/problem+json' }),
+            headers: new HttpHeaders({
+              'Content-Type': 'application/problem+json',
+              ...(error.retryAfter ? { 'Retry-After': String(error.retryAfter) } : {}),
+            }),
           }),
       );
     }
@@ -298,7 +310,7 @@ export class FakeBackend {
 
       // Estudiantes
       case req.method === 'POST' && path === '/api/student/access':
-        return [200, this.access((body as { accessCode: string }).accessCode)];
+        return [200, this.rateLimitedAccess((body as { accessCode: string }).accessCode)];
       case req.method === 'POST' && !!(match = m(/^\/api\/student\/stories\/([^/]+)\/attempts$/)):
         return [201, this.join(decodeURIComponent(match![1]), body)];
       case req.method === 'POST' &&
@@ -671,6 +683,25 @@ export class FakeBackend {
   }
 
   // --- Estudiantes ------------------------------------------------------------------
+
+  private rateLimitedAccess(accessCode: string) {
+    if (this.accessFailures >= this.accessFailureLimit) {
+      throw new ApiFailure(
+        429,
+        `Demasiados códigos incorrectos. Espera ${this.accessRetryAfterSeconds} segundos antes de volver a intentarlo.`,
+        undefined,
+        this.accessRetryAfterSeconds,
+      );
+    }
+    try {
+      return this.access(accessCode);
+    } catch (error) {
+      if (error instanceof ApiFailure && error.status >= 400 && error.status < 500) {
+        this.accessFailures++;
+      }
+      throw error;
+    }
+  }
 
   private access(accessCode: string) {
     if (!/^\d{7}$/.test(accessCode ?? '')) {
