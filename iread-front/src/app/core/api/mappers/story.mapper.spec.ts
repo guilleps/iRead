@@ -1,13 +1,13 @@
 import { StoryResponse } from '../dto/story.dto';
-import { toStory, toStoryRequest } from './story.mapper';
+import { toStartStoryRequest, toStory, toStoryRequest } from './story.mapper';
 
 const response: StoryResponse = {
   id: 7,
   title: 'El zorro',
-  accessWord: 'zorro-luna',
+  accessCode: '4829173',
+  status: 'WAITING',
   mode: 'VIDEOS',
   cover: { id: 1, kind: 'IMAGE', url: '/media/1.png', mimeType: 'image/png', sizeBytes: 10 },
-  durationHours: 6,
   active: false,
   open: false,
   startedAt: null,
@@ -41,6 +41,8 @@ describe('story.mapper', () => {
   it('convierte la respuesta del backend al modelo de la UI', () => {
     const story = toStory(response);
     expect(story.mode).toBe('videos');
+    expect(story.status).toBe('waiting');
+    expect(story.accessCode).toBe('4829173');
     expect(story.cover).toEqual({ id: 1, kind: 'image', url: '/media/1.png' });
     // Ordenadas por posición, con medios y opciones del dominio
     expect(story.questions.map((q) => q.questionText)).toEqual(['Primera', 'Segunda']);
@@ -52,10 +54,8 @@ describe('story.mapper', () => {
     const story = toStory(response);
     const request = toStoryRequest({
       title: '  El zorro ',
-      accessWord: ' zorro-luna ',
       mode: story.mode,
       cover: null,
-      durationHours: 6,
       questions: [
         {
           ...story.questions[0],
@@ -69,10 +69,8 @@ describe('story.mapper', () => {
     });
     expect(request).toEqual({
       title: 'El zorro',
-      accessWord: 'zorro-luna',
       mode: 'VIDEOS',
       coverMediaId: null,
-      durationHours: 6,
       questions: [
         {
           questionText: 'Primera',
@@ -84,6 +82,14 @@ describe('story.mapper', () => {
           vocabulary: [{ word: 'zorro', meaning: 'Animal' }],
         },
       ],
+    });
+  });
+
+  it('envía la disponibilidad como minutos o como fecha de cierre', () => {
+    expect(toStartStoryRequest({ kind: 'duration', minutes: 90 })).toEqual({ durationMinutes: 90 });
+    const closesAt = new Date('2026-12-20T15:30:00Z');
+    expect(toStartStoryRequest({ kind: 'until', closesAt })).toEqual({
+      closesAt: '2026-12-20T15:30:00.000Z',
     });
   });
 });

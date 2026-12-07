@@ -42,6 +42,10 @@ public class ConsultedWord {
         this.times = times;
     }
 
+    void addTimes(int more) {
+        this.times += more;
+    }
+
     void attachTo(StudentAttempt attempt) {
         this.attempt = attempt;
     }

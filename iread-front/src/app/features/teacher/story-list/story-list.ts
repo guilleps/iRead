@@ -5,11 +5,16 @@ import { errorMessage } from '../../../core/api/api-error';
 import { URLS } from '../../../core/routing/app-paths';
 import { ConfirmService } from '../../../shared/components/confirm-dialog/confirm.service';
 import { Dialog } from '../../../shared/components/dialog/dialog';
-import { ShareStory } from '../../../shared/components/share-story/share-story';
+import { ShareableStory, ShareStory } from '../../../shared/components/share-story/share-story';
 import { DEFAULT_COVER, StorySummary } from '../../../shared/models/story.model';
+import { formatAccessCode } from '../../../shared/utils/access-code';
+import { createPolling } from '../../../shared/utils/polling';
 import { StoriesStore } from '../data/stories.store';
 
 type SortMode = 'recent' | 'alpha';
+
+/** Cada cuánto se actualizan los contadores (sala de espera y estudiantes) de las tarjetas. */
+export const STORY_LIST_REFRESH_MS = 5000;
 
 /** Listado "Mis historias creadas" (antes body-historial). */
 @Component({
@@ -24,9 +29,14 @@ export class StoryList implements OnInit {
 
   protected readonly store = inject(StoriesStore);
   private readonly confirm = inject(ConfirmService);
+  /** Tiempo real por polling; se pausa con la pestaña oculta y se detiene al salir. */
+  private readonly live = createPolling(() => this.store.refresh(), {
+    intervalMs: STORY_LIST_REFRESH_MS,
+  });
 
   /** Historia cuyo enlace/QR se está compartiendo. */
-  protected readonly sharing = signal<StorySummary | null>(null);
+  protected readonly sharing = signal<ShareableStory | null>(null);
+  protected readonly formatAccessCode = formatAccessCode;
   protected readonly actionError = signal<string | null>(null);
   protected readonly sort = signal<SortMode>('recent');
   protected readonly sortOptions: { value: SortMode; label: string }[] = [
@@ -42,8 +52,19 @@ export class StoryList implements OnInit {
       : list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   });
 
-  ngOnInit(): void {
-    this.store.load();
+  async ngOnInit(): Promise<void> {
+    await this.store.load();
+    this.live.start(false);
+  }
+
+  /** El código solo sirve mientras la sesión está preparada o en curso. */
+  protected activeCode(story: StorySummary): string | null {
+    return story.status === 'waiting' || story.status === 'open' ? story.accessCode : null;
+  }
+
+  protected share(story: StorySummary): void {
+    const accessCode = this.activeCode(story);
+    if (accessCode) this.sharing.set({ title: story.title, accessCode });
   }
 
   /** El backend solo permite editar si está cerrada y nadie la respondió aún. */

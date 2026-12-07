@@ -1,19 +1,24 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { errorMessage, hasStatus } from '../../../core/api/api-error';
 import { URLS } from '../../../core/routing/app-paths';
 import { MediaView } from '../../../shared/components/media-view/media-view';
 import { ConsultedWord } from '../../../shared/models/story.model';
-import { AttemptAnswer, AttemptResult } from '../../../shared/models/student.model';
+import { AttemptResult } from '../../../shared/models/student.model';
 import { formatRemaining, hasExpired, remainingMs } from '../../../shared/utils/availability';
+import { createPolling } from '../../../shared/utils/polling';
 import { StudentSession } from '../student-session';
 
 const SECONDS_PER_QUESTION = 300;
 const LETTERS = 'ABCDEFGHIJ';
+/** Cada cuánto se comprueba que la historia siga abierta (el docente puede terminarla antes). */
+export const QUIZ_CHECK_MS = 5000;
 
 /**
  * Desarrollo de la historia por parte del estudiante (antes body-interaccion).
- * Las preguntas llegan sin la respuesta correcta: el puntaje lo calcula el backend al enviar.
+ * Las preguntas llegan sin la respuesta correcta; cada respuesta se guarda en el backend en
+ * cuanto se da. Si la historia cierra (por tiempo o porque el docente la terminó), ya no puede
+ * seguir: se finaliza con lo respondido y el resto queda vacío.
  */
 @Component({
   selector: 'app-quiz',
@@ -21,7 +26,7 @@ const LETTERS = 'ABCDEFGHIJ';
   templateUrl: './quiz.html',
   host: { class: 'flex flex-1 flex-col' },
 })
-export class Quiz {
+export class Quiz implements OnInit {
   protected readonly letters = LETTERS;
 
   private readonly session = inject(StudentSession);
@@ -33,19 +38,23 @@ export class Quiz {
   protected readonly questions = this.attempt.story.questions;
   protected readonly studentName = this.attempt.studentName;
 
-  protected readonly index = signal(0);
+  /** Al recargar la página se retoma desde la primera pregunta sin responder. */
+  protected readonly index = signal(
+    Math.min(this.attempt.answeredQuestionIds.length, this.questions.length - 1),
+  );
   /** Opción elegida en la pregunta actual (id). */
   protected readonly selected = signal<number | null>(null);
   protected readonly openHelp = signal<number | null>(null);
   protected readonly counter = signal(SECONDS_PER_QUESTION);
-  /** Respuestas dadas hasta ahora (una por pregunta). */
-  private readonly answers = signal<AttemptAnswer[]>([]);
-  protected readonly consultedWords = signal<ConsultedWord[]>([]);
+  /** Palabras de ayuda consultadas en la pregunta actual (se envían con su respuesta). */
+  private readonly questionWords = signal<ConsultedWord[]>([]);
   /** La historia cerró (plazo vencido o el docente la terminó) antes de acabar. */
   protected readonly timeUp = signal(false);
+  /** Problema pasajero al guardar (sin conexión): las respuestas se reenvían solas. */
+  protected readonly notice = signal<string | null>(null);
   private readonly now = signal(Date.now());
 
-  /** Ya respondió todo: se envía al backend. */
+  /** Ya terminó (respondió todo o la historia cerró): se pide el resultado al backend. */
   protected readonly completed = signal(false);
   protected readonly submitting = signal(false);
   protected readonly submitError = signal<string | null>(null);
@@ -69,9 +78,10 @@ export class Quiz {
   protected readonly resultMessage = computed(() => {
     const r = this.result();
     if (!r) return '';
-    if (r.incorrectCount === 0) return '¡Eres asombroso';
+    const missed = r.incorrectCount + r.unansweredCount;
+    if (missed === 0) return '¡Eres asombroso';
     if (r.correctCount === 0) return '¡Para la próxima';
-    if (r.correctCount >= r.incorrectCount) return '¡Sigue así';
+    if (r.correctCount >= missed) return '¡Sigue así';
     return '¡No te rindas';
   });
 
@@ -86,19 +96,32 @@ export class Quiz {
     return ms === null ? null : formatRemaining(ms);
   });
 
+  /** Comprueba que siga abierta y reenvía las respuestas que no llegaron. */
+  private readonly watch = createPolling(() => this.checkStillOpen(), {
+    intervalMs: QUIZ_CHECK_MS,
+  });
+
   constructor() {
     const timer = setInterval(() => {
       if (this.completed()) return;
       this.now.set(Date.now());
       if (hasExpired(this.attempt.story.closesAt, this.now())) {
-        this.timeUp.set(true);
-        this.complete();
+        this.closed();
         return;
       }
       this.counter.update((s) => s - 1);
       if (this.counter() <= 0) this.next();
     }, 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  ngOnInit(): void {
+    // Recargó después de responder la última pregunta: solo falta el resultado.
+    if (this.attempt.answeredQuestionIds.length >= this.questions.length) {
+      this.complete();
+      return;
+    }
+    this.watch.start(false);
   }
 
   protected select(optionId: number): void {
@@ -117,11 +140,17 @@ export class Quiz {
 
   /** Guarda la respuesta (o "sin responder" si se acabó el tiempo) y avanza. */
   protected next(): void {
-    this.answers.update((list) => [
-      ...list,
-      { questionId: this.question().id, optionId: this.selected() },
-    ]);
-
+    if (this.completed()) return;
+    const answer = {
+      questionId: this.question().id,
+      optionId: this.selected(),
+      consultedWords: this.questionWords(),
+    };
+    // Primero se registra (así el resultado ya la incluye) y luego avanza la pantalla.
+    this.session.saveAnswer(answer).then(
+      () => this.notice.set(null),
+      (error) => this.handleSaveError(error),
+    );
     if (this.isLast()) {
       this.complete();
       return;
@@ -129,28 +158,18 @@ export class Quiz {
     this.index.update((i) => i + 1);
     this.selected.set(null);
     this.openHelp.set(null);
+    this.questionWords.set([]);
     this.counter.set(SECONDS_PER_QUESTION);
   }
 
-  /** Envía las respuestas. Las preguntas que no llegó a ver cuentan como no respondidas. */
+  /** Pide el resultado: el backend lo calcula con lo que llegó a responder. */
   protected async submit(): Promise<void> {
     this.submitting.set(true);
     this.submitError.set(null);
     try {
-      this.result.set(
-        await this.session.finishAttempt({
-          answers: this.answers(),
-          consultedWords: this.consultedWords(),
-          timeUp: this.timeUp(),
-        }),
-      );
+      this.result.set(await this.session.finishAttempt());
     } catch (error) {
-      // 410: cerró hace más de 2 minutos · 409: ya se enviaron.
-      this.submitError.set(
-        hasStatus(error, 410)
-          ? 'La historia cerró y ya no se pueden enviar respuestas.'
-          : errorMessage(error),
-      );
+      this.submitError.set(errorMessage(error));
     } finally {
       this.submitting.set(false);
     }
@@ -161,13 +180,39 @@ export class Quiz {
     this.router.navigateByUrl(URLS.student.access);
   }
 
+  /** La historia cerró: ya no puede seguir respondiendo. */
+  private closed(): void {
+    if (this.completed()) return;
+    this.timeUp.set(true);
+    this.complete();
+  }
+
   private complete(): void {
     this.completed.set(true);
+    this.watch.stop();
     this.submit();
   }
 
+  private async checkStillOpen(): Promise<void> {
+    try {
+      if (this.session.hasPendingAnswers()) await this.session.sendPendingAnswers();
+      this.notice.set(null);
+      if (!(await this.session.isStillOpen())) this.closed();
+    } catch (error) {
+      this.handleSaveError(error);
+    }
+  }
+
+  private handleSaveError(error: unknown): void {
+    if (hasStatus(error, 410)) {
+      this.closed();
+    } else if (!this.completed()) {
+      this.notice.set('Sin conexión: tus respuestas se enviarán en cuanto vuelva.');
+    }
+  }
+
   private registerConsult(word: string): void {
-    this.consultedWords.update((list) => {
+    this.questionWords.update((list) => {
       const found = list.find((item) => item.word === word);
       return found
         ? list.map((item) => (item === found ? { ...item, count: item.count + 1 } : item))

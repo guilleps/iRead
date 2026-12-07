@@ -43,6 +43,15 @@
         </div>
       </header>
 
+      @if (notice(); as message) {
+        <p
+          class="mb-4 rounded-xl bg-yellow-50 px-4 py-2.5 text-sm font-medium text-yellow-800"
+          role="status"
+        >
+          {{ message }}
+        </p>
+      }
+
       <!-- Progreso por pregunta -->
       <div class="mb-6">
         <div class="mb-2 flex items-center justify-between text-sm font-medium text-gray-600">
@@ -163,10 +172,9 @@
       class="mx-auto my-6 w-full max-w-xl rounded-[2rem] bg-white p-8 text-center shadow-xl ring-1 ring-black/5 md:p-12"
     >
       @if (timeUp()) {
-        <p
-          class="mb-5 inline-block rounded-full bg-red-50 px-4 py-1.5 text-sm font-semibold text-red-600"
-        >
-          La historia cerró antes de que terminaras
+        <p class="mb-5 rounded-2xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-600">
+          La historia cerró antes de que terminaras: cuentan solo las preguntas que alcanzaste a
+          responder.
         </p>
       }
       <img
@@ -179,7 +187,9 @@
         <h2 class="text-3xl font-bold text-brand-blue">
           {{ resultMessage() }}, {{ studentName }}!
         </h2>
-        <p class="mt-1 text-gray-600">Terminaste «{{ title }}»</p>
+        <p class="mt-1 text-gray-600">
+          Terminaste «{{ title }}» · {{ r.totalQuestions }} preguntas
+        </p>
 
         <!-- Puntaje en anillo -->
         <div
@@ -208,8 +218,8 @@
             <dd class="text-2xl font-bold text-red-600">{{ r.incorrectCount }}</dd>
           </div>
           <div class="rounded-xl bg-gray-50 p-3">
-            <dt class="text-xs font-semibold text-gray-500 uppercase">Preguntas</dt>
-            <dd class="text-2xl font-bold text-gray-700">{{ r.totalQuestions }}</dd>
+            <dt class="text-xs font-semibold text-gray-500 uppercase">Sin responder</dt>
+            <dd class="text-2xl font-bold text-gray-700">{{ r.unansweredCount }}</dd>
           </div>
         </dl>
       } @else if (submitError(); as message) {

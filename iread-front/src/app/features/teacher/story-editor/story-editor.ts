@@ -23,22 +23,15 @@ import { ActionButton } from '../../../shared/components/action-button/action-bu
 import { ConfirmService } from '../../../shared/components/confirm-dialog/confirm.service';
 import { Dialog } from '../../../shared/components/dialog/dialog';
 import { FormField } from '../../../shared/components/form-field/form-field';
-import { ShareStory } from '../../../shared/components/share-story/share-story';
 import { HasPendingChanges, warnBeforeUnload } from '../../../shared/guards/pending-changes.guard';
 import {
   DEFAULT_COVER,
+  ACCESS_CODE_LENGTH,
   QuizQuestion,
   Story,
   StoryMedia,
   StoryMode,
 } from '../../../shared/models/story.model';
-import {
-  DEFAULT_DURATION_HOURS,
-  DURATION_PRESETS,
-  formatDuration,
-  MAX_DURATION_HOURS,
-  MIN_DURATION_HOURS,
-} from '../../../shared/utils/availability';
 import { StoriesStore } from '../data/stories.store';
 import { ImageSlot } from './image-slot/image-slot';
 import { VideoSlot } from './video-slot/video-slot';
@@ -52,8 +45,6 @@ export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 10;
 /** Mismos límites que `StoryRequest` del backend. */
 export const MAX_TITLE = 60;
-export const MIN_ACCESS_WORD = 5;
-export const MAX_ACCESS_WORD = 30;
 
 const emptyQuestion = (): QuizQuestion => ({
   media: null,
@@ -82,7 +73,7 @@ const isComplete = (q: QuizQuestion) =>
 
 /**
  * Crear o editar una historia en una sola pantalla:
- * arriba los datos (título y palabra de acceso), abajo, por cada pregunta,
+ * arriba los datos (título), abajo, por cada pregunta,
  * su imagen o video (según el tipo) + la pregunta y sus respuestas.
  * Al guardar se elige (opcionalmente) la imagen de portada.
  *
@@ -98,7 +89,6 @@ const isComplete = (q: QuizQuestion) =>
     RouterLink,
     FormField,
     Dialog,
-    ShareStory,
     ImageSlot,
     VideoSlot,
     ActionButton,
@@ -133,28 +123,10 @@ export class StoryEditor implements HasPendingChanges, OnInit {
   /** Datos de la historia (sección superior). */
   protected readonly details = inject(NonNullableFormBuilder).group({
     title: ['', [Validators.required, Validators.maxLength(MAX_TITLE)]],
-    accessWord: [
-      '',
-      [
-        Validators.required,
-        Validators.minLength(MIN_ACCESS_WORD),
-        Validators.maxLength(MAX_ACCESS_WORD),
-      ],
-    ],
-    /** Horas que la historia queda abierta desde que se inicia (máx. 2 días). */
-    durationHours: [
-      DEFAULT_DURATION_HOURS,
-      [Validators.required, Validators.min(MIN_DURATION_HOURS), Validators.max(MAX_DURATION_HOURS)],
-    ],
   });
-  protected readonly durationPresets = DURATION_PRESETS;
-  protected readonly formatDuration = formatDuration;
-  protected readonly minDuration = MIN_DURATION_HOURS;
-  protected readonly maxDuration = MAX_DURATION_HOURS;
+  protected readonly codeLength = ACCESS_CODE_LENGTH;
 
   protected readonly maxTitle = MAX_TITLE;
-  protected readonly minAccessWord = MIN_ACCESS_WORD;
-  protected readonly maxAccessWord = MAX_ACCESS_WORD;
   protected readonly minQuestions = MIN_QUESTIONS;
   protected readonly maxQuestions = MAX_QUESTIONS;
   protected readonly minOptions = MIN_OPTIONS;
@@ -198,11 +170,7 @@ export class StoryEditor implements HasPendingChanges, OnInit {
   ngOnInit(): void {
     const story = this.story();
     if (story) {
-      this.details.reset({
-        title: story.title,
-        accessWord: story.accessWord,
-        durationHours: story.durationHours,
-      });
+      this.details.reset({ title: story.title });
       if (story.questions.length) {
         this.questions.set(structuredClone(story.questions));
       }
@@ -302,12 +270,6 @@ export class StoryEditor implements HasPendingChanges, OnInit {
     this.coverDialogOpen.set(true);
   }
 
-  protected setDuration(hours: number): void {
-    const control = this.details.controls.durationHours;
-    control.setValue(hours);
-    control.markAsDirty();
-  }
-
   protected setCover(media: StoryMedia | null): void {
     const previous = this.cover();
     this.cover.set(media);
@@ -316,11 +278,8 @@ export class StoryEditor implements HasPendingChanges, OnInit {
 
   /** Guarda la historia (nueva o editada) con la portada elegida o la por defecto. */
   protected async confirmSave(): Promise<void> {
-    const { title, accessWord, durationHours } = this.details.getRawValue();
     const draft = {
-      title,
-      accessWord,
-      durationHours: Number(durationHours),
+      title: this.details.getRawValue().title,
       mode: this.mode(),
       cover: this.cover(),
       questions: this.questions(),
@@ -338,7 +297,7 @@ export class StoryEditor implements HasPendingChanges, OnInit {
       this.coverDialogOpen.set(false);
       this.savedStory.set(saved);
     } catch (error) {
-      // 409: palabra de acceso en uso, o la historia está en curso / ya tiene respuestas.
+      // 409: la historia está en curso o ya tiene respuestas.
       const fields = error instanceof ApiError ? error.fieldMessages : [];
       this.saveError.set(fields.length ? fields : [errorMessage(error)]);
     } finally {

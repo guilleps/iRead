@@ -20,6 +20,7 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,6 +29,11 @@ import java.util.List;
 /**
  * Participación de un estudiante (sin cuenta) en una historia.
  * Reemplaza a student + student_activity del backend anterior.
+ *
+ * <p>Ciclo de vida: se crea al ingresar su nombre (sala de espera, {@code startedAt} null),
+ * empieza cuando la historia está abierta, guarda cada respuesta en cuanto la da y termina al
+ * finalizar o cuando la historia cierra: lo respondido hasta ese momento es lo que cuenta.
+ * Mientras espera, la sala de espera del frontend renueva {@code lastSeenAt} con cada consulta.</p>
  */
 @Entity
 @Table(name = "student_attempt")
@@ -37,6 +43,12 @@ public class StudentAttempt {
 
     /** Escala vigesimal: el puntaje se reparte entre las preguntas de la historia. */
     public static final int MAX_SCORE = 20;
+
+    /**
+     * Sin noticias del estudiante durante este tiempo, se considera que dejó la sala de espera
+     * (el frontend consulta cada 5 s: tolera dos consultas perdidas).
+     */
+    public static final Duration PRESENCE_TIMEOUT = Duration.ofSeconds(15);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -59,7 +71,16 @@ public class StudentAttempt {
     @Column(name = "time_up", nullable = false)
     private boolean timeUp;
 
-    @Column(name = "started_at", nullable = false)
+    /** Cuándo ingresó su nombre y entró a la sala de espera. */
+    @Column(name = "joined_at", nullable = false)
+    private Instant joinedAt;
+
+    /** Última señal de vida del estudiante (cada consulta de la sala de espera). */
+    @Column(name = "last_seen_at", nullable = false)
+    private Instant lastSeenAt;
+
+    /** null = sigue en la sala de espera; con valor, ya recibió las preguntas. */
+    @Column(name = "started_at")
     private Instant startedAt;
 
     @Column(name = "finished_at")
@@ -73,25 +94,73 @@ public class StudentAttempt {
     @OrderBy("times DESC")
     private List<ConsultedWord> consultedWords = new ArrayList<>();
 
-    public StudentAttempt(Story story, String studentName, Instant startedAt) {
+    /** El estudiante ingresa su nombre: queda en la sala de espera. */
+    public StudentAttempt(Story story, String studentName, Instant now) {
         this.story = story;
         this.studentName = studentName;
-        this.startedAt = startedAt;
+        this.joinedAt = now;
+        this.lastSeenAt = now;
     }
 
-    /** Registra las respuestas y calcula el puntaje en el servidor. */
-    public void finish(List<StudentAnswer> answers, List<ConsultedWord> consultedWords, boolean timeUp,
-                       Instant now) {
-        answers.forEach(answer -> {
-            answer.attachTo(this);
-            this.answers.add(answer);
-        });
-        consultedWords.forEach(word -> {
-            word.attachTo(this);
-            this.consultedWords.add(word);
-        });
+    /** Señal de vida mientras espera. */
+    public void markSeen(Instant now) {
+        this.lastSeenAt = now;
+    }
+
+    /** Recibe las preguntas. Idempotente: si recarga la página conserva su hora de inicio. */
+    public void start(Instant now) {
+        if (startedAt == null) {
+            this.startedAt = now;
+        }
+        this.lastSeenAt = now;
+    }
+
+    public boolean isWaiting() {
+        return startedAt == null;
+    }
+
+    /** Quien dio señales de vida después de este instante sigue en la sala de espera. */
+    public static Instant presentSince(Instant now) {
+        return now.minus(PRESENCE_TIMEOUT);
+    }
+
+    /**
+     * Guarda la respuesta a una pregunta (option null = se le acabó el tiempo de la pregunta)
+     * y las palabras de ayuda que consultó en ella.
+     *
+     * @return false si esa pregunta ya estaba respondida (se conserva la primera respuesta,
+     * así un reintento por mala conexión no cambia nada)
+     */
+    public boolean answer(Question question, AnswerOption option, List<ConsultedWord> words) {
+        if (hasAnswered(question)) {
+            return false;
+        }
+        StudentAnswer answer = new StudentAnswer(question, option);
+        answer.attachTo(this);
+        answers.add(answer);
+        words.forEach(this::addConsultedWord);
+        return true;
+    }
+
+    /**
+     * Termina la participación y calcula el puntaje en el servidor. Las preguntas que no llegó a
+     * responder quedan vacías y no suman puntos. Idempotente.
+     *
+     * @param timeUp la historia cerró antes de que terminara
+     */
+    public void finish(List<Question> questions, boolean timeUp, Instant now) {
+        if (isFinished()) {
+            return;
+        }
+        questions.stream()
+                .filter(question -> !hasAnswered(question))
+                .forEach(question -> {
+                    StudentAnswer blank = new StudentAnswer(question, null);
+                    blank.attachTo(this);
+                    answers.add(blank);
+                });
         this.correctCount = (int) answers.stream().filter(StudentAnswer::isCorrect).count();
-        this.score = computeScore(correctCount, answers.size());
+        this.score = computeScore(correctCount, questions.size());
         this.timeUp = timeUp;
         this.finishedAt = now;
     }
@@ -102,6 +171,32 @@ public class StudentAttempt {
 
     public int getTotalQuestions() {
         return answers.size();
+    }
+
+    /** Preguntas en las que eligió una opción (las vacías no cuentan). */
+    public int getAnsweredCount() {
+        return (int) answers.stream().filter(answer -> answer.getOption() != null).count();
+    }
+
+    /** Preguntas ya contestadas o vencidas, en orden: sirve para retomar al recargar la página. */
+    public List<Long> answeredQuestionIds() {
+        return answers.stream().map(answer -> answer.getQuestion().getId()).toList();
+    }
+
+    private boolean hasAnswered(Question question) {
+        return answers.stream()
+                .map(StudentAnswer::getQuestion)
+                .anyMatch(q -> q == question || (q.getId() != null && q.getId().equals(question.getId())));
+    }
+
+    private void addConsultedWord(ConsultedWord word) {
+        consultedWords.stream()
+                .filter(existing -> existing.getWord().equalsIgnoreCase(word.getWord()))
+                .findFirst()
+                .ifPresentOrElse(existing -> existing.addTimes(word.getTimes()), () -> {
+                    word.attachTo(this);
+                    consultedWords.add(word);
+                });
     }
 
     public List<StudentAnswer> getAnswers() {

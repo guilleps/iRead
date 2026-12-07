@@ -2,7 +2,8 @@ import { ApiStoryMode } from '../api-enums';
 import { ConsultedWordResponse, QuestionResponse } from './story.dto';
 
 export interface StoryAccessRequest {
-  accessWord: string;
+  /** 7 dígitos. */
+  accessCode: string;
 }
 
 export interface StoryAccessResponse {
@@ -14,8 +15,16 @@ export interface StoryAccessResponse {
   closesAt: string | null;
 }
 
-export interface AttemptStartRequest {
+export interface AttemptJoinRequest {
   studentName: string;
+}
+
+/** Respuesta al entrar a la sala de espera y a cada señal de vida. */
+export interface AttemptStatusResponse {
+  attemptId: number;
+  studentName: string;
+  open: boolean;
+  closesAt: string | null;
 }
 
 export interface StudentStoryResponse {
@@ -30,19 +39,17 @@ export interface AttemptStartResponse {
   attemptId: number;
   studentName: string;
   story: StudentStoryResponse;
-}
-
-export interface AnswerRequest {
-  questionId: number;
-  optionId: number | null;
+  /** Preguntas ya respondidas (para retomar al recargar la página). */
+  answeredQuestionIds: number[];
 }
 
 export type ConsultedWordRequest = ConsultedWordResponse;
 
-export interface AttemptFinishRequest {
-  answers: AnswerRequest[];
+/** Respuesta a una pregunta, enviada en cuanto el estudiante la da. */
+export interface AnswerSubmitRequest {
+  questionId: number;
+  optionId: number | null;
   consultedWords: ConsultedWordRequest[];
-  timeUp: boolean;
 }
 
 export interface AttemptResultResponse {
@@ -50,6 +57,7 @@ export interface AttemptResultResponse {
   studentName: string;
   correctCount: number;
   incorrectCount: number;
+  unansweredCount: number;
   totalQuestions: number;
   score: number;
   maxScore: number;

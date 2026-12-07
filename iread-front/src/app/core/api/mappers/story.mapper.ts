@@ -2,19 +2,23 @@ import {
   ConsultedWord,
   QuizQuestion,
   Story,
+  Availability,
   StoryDraft,
   StoryResults,
   StorySummary,
+  WaitingRoom,
 } from '../../../shared/models/story.model';
-import { fromApiStoryMode, toApiStoryMode } from '../api-enums';
+import { fromApiStoryMode, fromApiStoryStatus, toApiStoryMode } from '../api-enums';
 import {
   ConsultedWordResponse,
   QuestionRequest,
   QuestionResponse,
+  StartStoryRequest,
   StoryRequest,
   StoryResponse,
   StoryResultsResponse,
   StorySummaryResponse,
+  WaitingRoomResponse,
 } from '../dto/story.dto';
 import { toOptionalMedia } from './media.mapper';
 
@@ -31,10 +35,10 @@ const toQuizQuestion = (dto: QuestionResponse): QuizQuestion => ({
 export const toStory = (dto: StoryResponse): Story => ({
   id: dto.id,
   title: dto.title,
-  accessWord: dto.accessWord,
+  accessCode: dto.accessCode,
+  status: fromApiStoryStatus(dto.status),
   mode: fromApiStoryMode(dto.mode),
   cover: toOptionalMedia(dto.cover),
-  durationHours: dto.durationHours,
   active: dto.active,
   open: dto.open,
   startedAt: dto.startedAt,
@@ -46,7 +50,15 @@ export const toStory = (dto: StoryResponse): Story => ({
 
 export const toStorySummary = (dto: StorySummaryResponse): StorySummary => ({
   ...dto,
+  status: fromApiStoryStatus(dto.status),
   mode: fromApiStoryMode(dto.mode),
+});
+
+export const toWaitingRoom = (dto: WaitingRoomResponse): WaitingRoom => ({
+  storyId: dto.storyId,
+  open: dto.open,
+  waitingCount: dto.waitingCount,
+  students: dto.students.map((s) => ({ ...s })),
 });
 
 const toConsultedWord = (dto: ConsultedWordResponse): ConsultedWord => ({
@@ -79,9 +91,12 @@ const toQuestionRequest = (question: QuizQuestion): QuestionRequest => ({
 
 export const toStoryRequest = (draft: StoryDraft): StoryRequest => ({
   title: draft.title.trim(),
-  accessWord: draft.accessWord.trim(),
   mode: toApiStoryMode(draft.mode),
   coverMediaId: draft.cover?.id ?? null,
-  durationHours: draft.durationHours,
   questions: draft.questions.map(toQuestionRequest),
 });
+
+export const toStartStoryRequest = (availability: Availability): StartStoryRequest =>
+  availability.kind === 'duration'
+    ? { durationMinutes: availability.minutes }
+    : { closesAt: availability.closesAt.toISOString() };

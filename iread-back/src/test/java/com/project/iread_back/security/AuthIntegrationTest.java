@@ -197,7 +197,7 @@ class AuthIntegrationTest {
     @Test
     void publicEndpointsIgnoreAnInvalidToken() throws Exception {
         mvc.perform(post("/api/student/access").header(HttpHeaders.AUTHORIZATION, "Bearer token-falso")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"accessWord\":\"no-existe\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"accessCode\":\"1000000\"}"))
                 .andExpect(status().isNotFound());
     }
 

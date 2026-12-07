@@ -3,7 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { URLS } from '../../core/routing/app-paths';
 import { StudentSession } from './student-session';
 
-/** Sala de espera: solo con el código validado y el nombre ingresado. */
+/** Sala de espera: solo si ya se registró con su nombre. */
 export const studentJoinedGuard: CanActivateFn = () =>
   inject(StudentSession).hasJoined() ? true : inject(Router).parseUrl(URLS.student.access);
 
