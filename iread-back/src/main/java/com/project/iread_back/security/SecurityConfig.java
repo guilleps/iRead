@@ -51,6 +51,9 @@ public class SecurityConfig {
                         // Documentación: solo existe si springdoc está habilitado (perfil dev).
                         .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                         .permitAll()
+                        // Health check para la plataforma de despliegue (sin detalles internos).
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness",
+                                "/actuator/health/readiness").permitAll()
                         .requestMatchers(HttpMethod.GET, "/media/**").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/media/**").permitAll()
                         .requestMatchers("/api/teachers/**", "/api/stories/**", "/api/media/**")
