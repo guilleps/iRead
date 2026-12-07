@@ -1,6 +1,7 @@
 package com.project.iread_back.entity;
 
 import com.project.iread_back.enumeration.StoryMode;
+import com.project.iread_back.enumeration.StoryStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,14 +31,22 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * Historia creada por un docente. Mientras está abierta (iniciada y antes de closesAt)
- * los estudiantes pueden responderla con su palabra de acceso.
+ * Historia creada por un docente. Cada vez que el docente prepara una sesión recibe un código
+ * de acceso nuevo; mientras está abierta (iniciada y antes de closesAt) los estudiantes la
+ * responden con ese código.
  */
 @Entity
 @Table(name = "story")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Story {
+
+    /** Dígitos del código de acceso. */
+    public static final int ACCESS_CODE_LENGTH = 7;
+
+    /** Lo mínimo y lo máximo que puede quedar abierta una sesión. */
+    public static final Duration MIN_AVAILABILITY = Duration.ofMinutes(5);
+    public static final Duration MAX_AVAILABILITY = Duration.ofDays(30);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -50,9 +59,12 @@ public class Story {
     @Column(nullable = false, length = 60)
     private String title;
 
-    /** Única sin distinguir mayúsculas (colación por defecto de MySQL). */
-    @Column(name = "access_word", nullable = false, unique = true, length = 30)
-    private String accessWord;
+    /**
+     * Código numérico con el que entran los estudiantes, único entre todas las historias.
+     * Se genera uno nuevo en cada sesión; null = nunca se preparó una.
+     */
+    @Column(name = "access_code", unique = true, length = ACCESS_CODE_LENGTH)
+    private String accessCode;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -62,9 +74,6 @@ public class Story {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cover_media_id")
     private MediaFile coverMedia;
-
-    @Column(name = "duration_hours", nullable = false)
-    private int durationHours;
 
     @Column(nullable = false)
     private boolean active;
@@ -87,20 +96,16 @@ public class Story {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    public Story(Teacher teacher, String title, String accessWord, StoryMode mode, MediaFile coverMedia,
-                 int durationHours, List<Question> questions) {
+    public Story(Teacher teacher, String title, StoryMode mode, MediaFile coverMedia, List<Question> questions) {
         this.teacher = teacher;
-        update(title, accessWord, mode, coverMedia, durationHours, questions);
+        update(title, mode, coverMedia, questions);
     }
 
     /** Reemplaza el contenido completo (así guarda el editor del frontend). */
-    public void update(String title, String accessWord, StoryMode mode, MediaFile coverMedia,
-                       int durationHours, List<Question> questions) {
+    public void update(String title, StoryMode mode, MediaFile coverMedia, List<Question> questions) {
         this.title = title;
-        this.accessWord = accessWord;
         this.mode = mode;
         this.coverMedia = coverMedia;
-        this.durationHours = durationHours;
         this.questions.clear();
         for (int i = 0; i < questions.size(); i++) {
             Question question = questions.get(i);
@@ -109,11 +114,22 @@ public class Story {
         }
     }
 
-    /** Abre la historia durante durationHours a partir de ahora. */
-    public void start(Instant now) {
+    /**
+     * Prepara una sesión nueva con otro código: los estudiantes ya pueden entrar a la sala de espera.
+     * El código anterior deja de servir.
+     */
+    public void prepareSession(String accessCode) {
+        this.accessCode = accessCode;
+        this.active = false;
+        this.startedAt = null;
+        this.closesAt = null;
+    }
+
+    /** Abre la sesión preparada hasta closesAt (el servicio valida el rango permitido). */
+    public void start(Instant now, Instant closesAt) {
         this.active = true;
         this.startedAt = now;
-        this.closesAt = now.plus(Duration.ofHours(durationHours));
+        this.closesAt = closesAt;
     }
 
     /** El docente la cierra antes de tiempo (o al ver los resultados). */
@@ -128,9 +144,24 @@ public class Story {
         return active && closesAt != null && now.isBefore(closesAt);
     }
 
-    /** Creada pero nunca iniciada: los estudiantes pueden esperar a que el docente la abra. */
+    /** Sesión preparada pero sin iniciar: los estudiantes esperan a que el docente la abra. */
     public boolean isWaitingToStart() {
-        return startedAt == null;
+        return accessCode != null && startedAt == null;
+    }
+
+    public StoryStatus status(Instant now) {
+        if (isOpen(now)) {
+            return StoryStatus.OPEN;
+        }
+        if (isWaitingToStart()) {
+            return StoryStatus.WAITING;
+        }
+        return startedAt == null ? StoryStatus.NOT_STARTED : StoryStatus.CLOSED;
+    }
+
+    /** Los estudiantes pueden entrar (a la sala de espera o a responder): aún no se inicia o está abierta. */
+    public boolean acceptsStudents(Instant now) {
+        return isWaitingToStart() || isOpen(now);
     }
 
     public boolean isOwnedBy(Long teacherId) {

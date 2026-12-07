@@ -1,10 +1,29 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
-import { Story, StoryDraft, StoryResults, StorySummary } from '../../../shared/models/story.model';
+import {
+  Availability,
+  Story,
+  StoryDraft,
+  StoryResults,
+  StorySummary,
+  WaitingRoom,
+} from '../../../shared/models/story.model';
 import { API_CONFIG } from '../api.config';
-import { StoryResponse, StoryResultsResponse, StorySummaryResponse } from '../dto/story.dto';
-import { toStory, toStoryRequest, toStoryResults, toStorySummary } from '../mappers/story.mapper';
+import {
+  StoryResponse,
+  StoryResultsResponse,
+  StorySummaryResponse,
+  WaitingRoomResponse,
+} from '../dto/story.dto';
+import {
+  toStartStoryRequest,
+  toStory,
+  toStoryRequest,
+  toStoryResults,
+  toStorySummary,
+  toWaitingRoom,
+} from '../mappers/story.mapper';
 
 /** `/api/stories` — historias del docente autenticado. */
 @Injectable({ providedIn: 'root' })
@@ -38,15 +57,32 @@ export class StoriesApi {
     return this.http.delete<void>(`${this.url}/${id}`);
   }
 
-  /** La abre durante `durationHours` (si ya está abierta no cambia nada). */
-  start(id: number): Observable<Story> {
-    return this.http.post<StoryResponse>(`${this.url}/${id}/start`, null).pipe(map(toStory));
+  /**
+   * Prepara una sesión con un código de acceso nuevo (7 dígitos, único). Volver a llamarlo
+   * cambia el código: quienes esperaban con el anterior tienen que volver a entrar.
+   */
+  prepareSession(id: number): Observable<Story> {
+    return this.http.post<StoryResponse>(`${this.url}/${id}/access-code`, null).pipe(map(toStory));
+  }
+
+  /** La abre hasta la duración o fecha elegida (si ya está abierta no cambia nada). */
+  start(id: number, availability: Availability): Observable<Story> {
+    return this.http
+      .post<StoryResponse>(`${this.url}/${id}/start`, toStartStoryRequest(availability))
+      .pipe(map(toStory));
   }
 
   close(id: number): Observable<StoryResults> {
     return this.http
       .post<StoryResultsResponse>(`${this.url}/${id}/close`, null)
       .pipe(map(toStoryResults));
+  }
+
+  /** Estudiantes que ingresaron su nombre y esperan el inicio (pensado para polling). */
+  waitingRoom(id: number): Observable<WaitingRoom> {
+    return this.http
+      .get<WaitingRoomResponse>(`${this.url}/${id}/waiting-room`)
+      .pipe(map(toWaitingRoom));
   }
 
   results(id: number): Observable<StoryResults> {

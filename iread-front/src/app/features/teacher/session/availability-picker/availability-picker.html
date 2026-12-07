@@ -1,0 +1,148 @@
+<fieldset
+  class="rounded-2xl bg-white p-5 text-left shadow-sm ring-1 ring-black/5 md:p-6"
+  [disabled]="disabled()"
+>
+  <legend class="sr-only">Disponibilidad de la historia</legend>
+  <p class="form-label mb-3">¿Cuánto tiempo estará disponible?</p>
+
+  <!-- Unidad -->
+  <div
+    class="mb-4 inline-flex flex-wrap rounded-full bg-surface-light p-1 text-sm ring-1 ring-black/5"
+    role="group"
+    aria-label="Elegir por"
+  >
+    @for (option of units; track option.value) {
+      <button
+        type="button"
+        class="cursor-pointer rounded-full px-4 py-1.5 font-medium transition"
+        [class]="unit() === option.value ? 'bg-black text-white' : 'text-gray-600 hover:text-black'"
+        [attr.aria-pressed]="unit() === option.value"
+        (click)="unit.set(option.value)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  @switch (unit()) {
+    @case ('minutes') {
+      <div class="flex flex-wrap items-center gap-2">
+        @for (value of minutePresets; track value) {
+          <button
+            type="button"
+            class="cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition"
+            [class]="
+              isPreset('minutes', value)
+                ? 'bg-black text-white ring-black'
+                : 'bg-white text-gray-700 ring-gray-200 hover:ring-gray-400'
+            "
+            [attr.aria-pressed]="isPreset('minutes', value)"
+            (click)="minutes.set(value)"
+          >
+            {{ value }} min
+          </button>
+        }
+        <label class="ml-1 flex items-center gap-2 text-sm text-gray-600">
+          u otro:
+          <input
+            type="number"
+            class="input-box w-20 py-1.5 text-center"
+            name="minutes"
+            [min]="minMinutes"
+            [max]="maxMinutes"
+            step="5"
+            aria-label="Minutos de disponibilidad"
+            [(ngModel)]="minutes"
+          />
+          minutos
+        </label>
+      </div>
+    }
+    @case ('hours') {
+      <div class="flex flex-wrap items-center gap-2">
+        @for (value of hourPresets; track value) {
+          <button
+            type="button"
+            class="cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition"
+            [class]="
+              isPreset('hours', value)
+                ? 'bg-black text-white ring-black'
+                : 'bg-white text-gray-700 ring-gray-200 hover:ring-gray-400'
+            "
+            [attr.aria-pressed]="isPreset('hours', value)"
+            (click)="hours.set(value)"
+          >
+            {{ value }} h
+          </button>
+        }
+        <label class="ml-1 flex items-center gap-2 text-sm text-gray-600">
+          u otro:
+          <input
+            type="number"
+            class="input-box w-20 py-1.5 text-center"
+            name="hours"
+            min="1"
+            [max]="maxHours"
+            step="1"
+            aria-label="Horas de disponibilidad"
+            [(ngModel)]="hours"
+          />
+          horas
+        </label>
+      </div>
+    }
+    @case ('date') {
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="form-label mb-1.5 block" for="closing-date">Día</label>
+          <div class="relative">
+            <input
+              id="closing-date"
+              name="closingDate"
+              class="input-box cursor-pointer pr-12"
+              readonly
+              placeholder="Elige el día"
+              [matDatepicker]="datePicker"
+              [min]="minDate()"
+              [max]="maxDate()"
+              [(ngModel)]="date"
+              (click)="datePicker.open()"
+            />
+            <mat-datepicker-toggle
+              class="absolute inset-y-0 right-1 flex items-center text-gray-500"
+              [for]="datePicker"
+            />
+            <mat-datepicker #datePicker />
+          </div>
+        </div>
+        <div>
+          <label class="form-label mb-1.5 block" for="closing-time">Hora</label>
+          <div class="relative">
+            <input
+              id="closing-time"
+              name="closingTime"
+              class="input-box pr-12"
+              placeholder="Ej: 15:30"
+              [matTimepicker]="timePicker"
+              [matTimepickerMin]="minTime()"
+              [(ngModel)]="time"
+            />
+            <mat-timepicker-toggle
+              class="absolute inset-y-0 right-1 flex items-center text-gray-500"
+              [for]="timePicker"
+            />
+            <mat-timepicker #timePicker interval="15min" />
+          </div>
+        </div>
+      </div>
+    }
+  }
+
+  <p class="mt-4 text-sm" [class]="summary() ? 'text-gray-600' : 'text-red-600'" role="status">
+    @if (summary(); as closing) {
+      Cerrará <strong class="text-brand-blue">{{ closing }}</strong>
+    } @else {
+      {{ error() }}
+    }
+  </p>
+</fieldset>

@@ -1,17 +1,16 @@
 package com.project.iread_back.service.impl;
 
-import com.project.iread_back.controller.request.AnswerRequest;
-import com.project.iread_back.controller.request.AttemptFinishRequest;
-import com.project.iread_back.controller.request.AttemptStartRequest;
+import com.project.iread_back.controller.request.AnswerSubmitRequest;
+import com.project.iread_back.controller.request.AttemptJoinRequest;
 import com.project.iread_back.controller.request.ConsultedWordRequest;
 import com.project.iread_back.controller.response.AttemptResultResponse;
 import com.project.iread_back.controller.response.AttemptStartResponse;
+import com.project.iread_back.controller.response.AttemptStatusResponse;
 import com.project.iread_back.controller.response.StoryAccessResponse;
 import com.project.iread_back.entity.AnswerOption;
 import com.project.iread_back.entity.ConsultedWord;
 import com.project.iread_back.entity.Question;
 import com.project.iread_back.entity.Story;
-import com.project.iread_back.entity.StudentAnswer;
 import com.project.iread_back.entity.StudentAttempt;
 import com.project.iread_back.exception.BusinessRuleException;
 import com.project.iread_back.exception.InvalidRequestException;
@@ -27,9 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,9 +34,6 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class StudentServiceImpl implements StudentService {
-
-    /** Margen para recibir las respuestas de quien terminó justo cuando cerró la historia. */
-    static final Duration SUBMISSION_GRACE = Duration.ofMinutes(2);
 
     private final StoryRepository storyRepository;
     private final StudentAttemptRepository attemptRepository;
@@ -49,59 +43,73 @@ public class StudentServiceImpl implements StudentService {
 
     @Override
     @Transactional(readOnly = true)
-    public StoryAccessResponse access(String accessWord) {
-        Story story = findByAccessWord(accessWord);
-        boolean open = story.isOpen(clock.instant());
-        // Aún no iniciada: se informa para que el estudiante espere; ya cerrada: 410.
-        if (!open && !story.isWaitingToStart()) {
-            throw new StoryClosedException();
-        }
-        return storyMapper.toAccess(story, open);
+    public StoryAccessResponse access(String accessCode) {
+        // Aún no iniciada: open = false para que el estudiante espere; ya cerrada: 410.
+        Story story = findJoinable(accessCode);
+        return storyMapper.toAccess(story, story.isOpen(clock.instant()));
     }
 
     @Override
     @Transactional
-    public AttemptStartResponse startAttempt(String accessWord, AttemptStartRequest request) {
-        Story story = findOpen(accessWord);
+    public AttemptStatusResponse join(String accessCode, AttemptJoinRequest request) {
+        Story story = findJoinable(accessCode);
+        Instant now = clock.instant();
         StudentAttempt attempt = attemptRepository.save(
-                new StudentAttempt(story, request.studentName().trim(), clock.instant()));
-        return new AttemptStartResponse(attempt.getId(), attempt.getStudentName(), storyMapper.toStudentView(story));
+                new StudentAttempt(story, request.studentName().trim(), now));
+        return attemptMapper.toStatus(attempt, story, now);
     }
 
     @Override
     @Transactional
-    public AttemptResultResponse finishAttempt(String accessWord, Long attemptId, AttemptFinishRequest request) {
-        Story story = findByAccessWord(accessWord);
-        StudentAttempt attempt = attemptRepository.findByIdAndStoryId(attemptId, story.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("No existe la participación " + attemptId));
+    public AttemptStatusResponse heartbeat(String accessCode, Long attemptId) {
+        Story story = findJoinable(accessCode);
+        StudentAttempt attempt = findAttempt(story, attemptId);
+        Instant now = clock.instant();
+        attempt.markSeen(now);
+        return attemptMapper.toStatus(attempt, story, now);
+    }
+
+    @Override
+    @Transactional
+    public AttemptStartResponse start(String accessCode, Long attemptId) {
+        Story story = findOpen(accessCode);
+        StudentAttempt attempt = findAttempt(story, attemptId);
         if (attempt.isFinished()) {
             throw new BusinessRuleException("Ya enviaste tus respuestas");
         }
-        Instant now = clock.instant();
-        if (story.getClosesAt() == null || now.isAfter(story.getClosesAt().plus(SUBMISSION_GRACE))) {
-            throw new StoryClosedException();
-        }
-
-        attempt.finish(answers(story, request.answers()), consultedWords(request.consultedWords()),
-                request.timeUp(), now);
-        return attemptMapper.toResult(attemptRepository.saveAndFlush(attempt));
+        attempt.start(clock.instant());
+        return new AttemptStartResponse(attempt.getId(), attempt.getStudentName(),
+                storyMapper.toStudentView(story), attempt.answeredQuestionIds());
     }
 
-    /** Una respuesta por cada pregunta de la historia; las omitidas quedan sin opción. */
-    private static List<StudentAnswer> answers(Story story, List<AnswerRequest> requests) {
-        Map<Long, Long> chosen = new HashMap<>();
-        for (AnswerRequest answer : requests) {
-            if (story.findQuestion(answer.questionId()).isEmpty()) {
-                throw new InvalidRequestException("La pregunta " + answer.questionId() + " no es de esta historia");
-            }
-            if (chosen.containsKey(answer.questionId())) {
-                throw new InvalidRequestException("La pregunta " + answer.questionId() + " se respondió dos veces");
-            }
-            chosen.put(answer.questionId(), answer.optionId());
+    @Override
+    @Transactional
+    public void answer(String accessCode, Long attemptId, AnswerSubmitRequest request) {
+        // Cerrada (por tiempo o por el docente): ya no se aceptan más respuestas.
+        Story story = findOpen(accessCode);
+        StudentAttempt attempt = findAttempt(story, attemptId);
+        if (attempt.isWaiting()) {
+            throw new BusinessRuleException("Aún no has empezado la historia");
         }
-        return story.getQuestions().stream()
-                .map(question -> new StudentAnswer(question, option(question, chosen.get(question.getId()))))
-                .toList();
+        if (attempt.isFinished()) {
+            throw new BusinessRuleException("Ya enviaste tus respuestas");
+        }
+        Question question = story.findQuestion(request.questionId()).orElseThrow(() ->
+                new InvalidRequestException("La pregunta " + request.questionId() + " no es de esta historia"));
+        attempt.answer(question, option(question, request.optionId()), consultedWords(request.consultedWords()));
+    }
+
+    @Override
+    @Transactional
+    public AttemptResultResponse finish(String accessCode, Long attemptId) {
+        Story story = findByAccessCode(accessCode);
+        StudentAttempt attempt = findAttempt(story, attemptId);
+        if (attempt.isWaiting()) {
+            throw new BusinessRuleException("Aún no has empezado la historia");
+        }
+        Instant now = clock.instant();
+        attempt.finish(story.getQuestions(), !story.isOpen(now), now);
+        return attemptMapper.toResult(attemptRepository.saveAndFlush(attempt));
     }
 
     private static AnswerOption option(Question question, Long optionId) {
@@ -121,16 +129,31 @@ public class StudentServiceImpl implements StudentService {
                 .toList();
     }
 
-    private Story findOpen(String accessWord) {
-        Story story = findByAccessWord(accessWord);
+    /** Se puede entrar a la sala de espera mientras no se inicia o mientras está abierta. */
+    private Story findJoinable(String accessCode) {
+        Story story = findByAccessCode(accessCode);
+        if (!story.acceptsStudents(clock.instant())) {
+            throw new StoryClosedException();
+        }
+        return story;
+    }
+
+    private StudentAttempt findAttempt(Story story, Long attemptId) {
+        return attemptRepository.findByIdAndStoryId(attemptId, story.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("No existe la participación " + attemptId));
+    }
+
+    private Story findOpen(String accessCode) {
+        Story story = findByAccessCode(accessCode);
         if (!story.isOpen(clock.instant())) {
             throw new StoryClosedException();
         }
         return story;
     }
 
-    private Story findByAccessWord(String accessWord) {
-        return storyRepository.findByAccessWord(accessWord.trim())
+    /** Acepta el código con espacios o guiones ("482 9173"). */
+    private Story findByAccessCode(String accessCode) {
+        return storyRepository.findByAccessCode(accessCode.replaceAll("\\D", ""))
                 .orElseThrow(() -> new ResourceNotFoundException("El código no corresponde a ninguna historia"));
     }
 }

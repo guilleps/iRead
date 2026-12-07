@@ -1,0 +1,96 @@
+<app-page tone="light" [backLink]="urls.teacher.stories">
+  <h1 class="page-title mt-4 mb-10">
+    {{ current().open ? 'La historia está en curso' : 'Inicia tu historia' }}
+  </h1>
+  <h3 class="mb-5 text-xl">
+    Título: <span class="text-2xl font-bold">{{ current().title }}</span>
+  </h3>
+
+  <h2 class="page-title mt-8 mb-6">Código de acceso</h2>
+  @if (code(); as value) {
+    <p
+      class="rounded-full bg-white px-10 py-3 text-4xl font-bold tracking-[0.2em] tabular-nums shadow-sm"
+      aria-live="polite"
+    >
+      {{ value }}
+    </p>
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
+      <button type="button" class="btn btn-outline btn-sm" (click)="sharing.set(true)">
+        Compartir enlace o QR
+      </button>
+      @if (!current().open) {
+        <button
+          type="button"
+          class="btn btn-sm cursor-pointer text-brand-blue hover:underline"
+          [disabled]="preparing() || starting()"
+          (click)="regenerate()"
+        >
+          {{ preparing() ? 'Generando…' : 'Generar otro código' }}
+        </button>
+      }
+    </div>
+  } @else {
+    <p
+      class="h-16 w-64 animate-pulse rounded-full bg-white shadow-sm"
+      role="status"
+      aria-label="Generando el código de acceso"
+    ></p>
+  }
+
+  <p class="mt-8 mb-4 text-2xl">
+    Comparte este código con tus <br class="hidden sm:block" />
+    estudiantes para que se unan a la historia...
+  </p>
+
+  @if (!current().open) {
+    <section class="mb-8 w-full max-w-xl" aria-labelledby="waiting-room-title">
+      <h3 id="waiting-room-title" class="mb-3 text-xl font-bold" aria-live="polite">
+        En la sala de espera: {{ waiting().length }}
+        {{ waiting().length === 1 ? 'estudiante' : 'estudiantes' }}
+      </h3>
+      @if (waiting().length === 0) {
+        <p class="text-gray-500">Aún no ingresa nadie…</p>
+      } @else {
+        <ul class="flex flex-wrap justify-center gap-2">
+          @for (student of waiting(); track student.attemptId) {
+            <li
+              class="rounded-full bg-white px-4 py-1.5 font-semibold shadow-sm ring-1 ring-black/5"
+            >
+              {{ student.studentName }}
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  @if (error(); as message) {
+    <p class="mb-4 text-sm font-medium text-red-600" role="alert">{{ message }}</p>
+  }
+
+  @if (current().open) {
+    <a [routerLink]="urls.teacher.sessionLive(current().id)" class="btn btn-orange">Ver progreso</a>
+  } @else {
+    <app-availability-picker class="mb-6 max-w-xl" [disabled]="starting()" />
+    <button
+      type="button"
+      class="btn btn-orange"
+      [disabled]="starting() || preparing() || !code() || !picker()?.availability()"
+      (click)="begin()"
+    >
+      {{ starting() ? 'Iniciando…' : 'Comenzar' }}
+    </button>
+  }
+</app-page>
+
+<app-dialog title="Compartir historia" [open]="sharing()" (closed)="sharing.set(false)">
+  @if (shareable(); as story) {
+    <p class="mb-5 text-gray-600">
+      Comparte <strong>{{ story.title }}</strong> con tus estudiantes:
+    </p>
+    <app-share-story [story]="story" />
+  }
+  <button dialog-actions type="button" class="btn btn-black btn-sm" (click)="sharing.set(false)">
+    Listo
+  </button>
+</app-dialog>

@@ -1,6 +1,7 @@
 package com.project.iread_back.controller.response;
 
 import com.project.iread_back.enumeration.StoryMode;
+import com.project.iread_back.enumeration.StoryStatus;
 
 import java.time.Instant;
 import java.util.List;
@@ -9,10 +10,11 @@ import java.util.List;
 public record StoryResponse(
         Long id,
         String title,
-        String accessWord,
+        /** Código de la sesión actual o de la última; null si nunca se preparó una. */
+        String accessCode,
+        StoryStatus status,
         StoryMode mode,
         MediaResponse cover,
-        int durationHours,
         boolean active,
         boolean open,
         Instant startedAt,

@@ -96,9 +96,32 @@
                   >En curso</span
                 >
               }
+              @if (story.waitingCount > 0) {
+                <span
+                  class="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-brand-blue shadow-sm"
+                  [title]="'Estudiantes esperando a que inicies ' + story.title"
+                >
+                  <span class="relative flex size-2" aria-hidden="true">
+                    <span
+                      class="absolute inline-flex size-full animate-ping rounded-full bg-green-500 opacity-75"
+                    ></span>
+                    <span class="relative inline-flex size-2 rounded-full bg-green-500"></span>
+                  </span>
+                  {{ story.waitingCount }} en sala de espera
+                </span>
+              }
             </div>
             <div class="flex flex-1 flex-col p-5">
               <h2 class="line-clamp-2 text-lg leading-snug font-semibold">{{ story.title }}</h2>
+              @if (activeCode(story); as code) {
+                <p class="mt-2 text-sm text-gray-600">
+                  Código:
+                  <span
+                    class="rounded-full bg-brand-blue/10 px-2.5 py-0.5 font-bold tracking-widest text-brand-blue tabular-nums"
+                    >{{ formatAccessCode(code) }}</span
+                  >
+                </p>
+              }
               <p class="mt-1 text-sm text-gray-500">
                 Creada el {{ story.createdAt | date: 'dd/MM/yyyy' }} ·
                 {{ story.questionCount }} preguntas ·
@@ -119,7 +142,7 @@
                     [routerLink]="urls.teacher.session(story.id)"
                     class="btn btn-orange flex-1 py-2 text-base"
                   >
-                    Iniciar
+                    {{ story.status === 'waiting' ? 'Continuar' : 'Iniciar' }}
                   </a>
                 }
                 @if (story.studentCount > 0 && !story.open) {
@@ -149,8 +172,13 @@
                   type="button"
                   class="icon-btn"
                   [attr.aria-label]="'Compartir ' + story.title"
-                  title="Compartir enlace o QR"
-                  (click)="sharing.set(story)"
+                  [title]="
+                    activeCode(story)
+                      ? 'Compartir enlace o QR'
+                      : 'Inicia la historia para obtener su código'
+                  "
+                  [disabled]="!activeCode(story)"
+                  (click)="share(story)"
                 >
                   <svg
                     class="size-5"

@@ -6,11 +6,13 @@ import { URLS } from '../../../../core/routing/app-paths';
 import { IreadLoader } from '../../../../shared/components/iread-loader/iread-loader';
 import { Page } from '../../../../shared/components/page/page';
 import { Story, StoryResults } from '../../../../shared/models/story.model';
+import { formatAccessCode } from '../../../../shared/utils/access-code';
 import { formatRemaining, remainingMs } from '../../../../shared/utils/availability';
+import { createPolling } from '../../../../shared/utils/polling';
 import { StoriesStore } from '../../data/stories.store';
 
 /** Cada cuánto se actualiza cuántos estudiantes entraron y terminaron. */
-const PROGRESS_REFRESH_MS = 15_000;
+const PROGRESS_REFRESH_MS = 5000;
 
 /** Historia en curso (antes body-progreso). */
 @Component({
@@ -20,7 +22,16 @@ const PROGRESS_REFRESH_MS = 15_000;
   template: `
     <app-page tone="light">
       <h1 class="page-title mt-12 mb-8">La historia ha comenzado</h1>
-      <h3 class="mb-12 text-2xl font-bold">TÍTULO: {{ story().title }}</h3>
+      <h3 class="mb-4 text-2xl font-bold">TÍTULO: {{ story().title }}</h3>
+      @if (code(); as value) {
+        <p class="mb-10 text-lg">
+          Código de acceso:
+          <span
+            class="ml-1 rounded-full bg-white px-4 py-1 text-2xl font-bold tracking-[0.2em] tabular-nums shadow-sm"
+            >{{ value }}</span
+          >
+        </p>
+      }
 
       <app-iread-loader label="Historia en curso" />
 
@@ -74,25 +85,32 @@ export class SessionProgress implements OnInit {
     () => remainingMs(this.story().closesAt, this.now()) ?? 0,
   );
   protected readonly remainingText = computed(() => formatRemaining(this.remaining()));
+  /** Por si alguien llega tarde: puede entrar mientras siga abierta. */
+  protected readonly code = computed(() => {
+    const code = this.story().accessCode;
+    return code ? formatAccessCode(code) : null;
+  });
+
+  private readonly live = createPolling(() => this.refreshProgress(), {
+    intervalMs: PROGRESS_REFRESH_MS,
+  });
 
   ngOnInit(): void {
-    this.refreshProgress();
+    this.live.start();
     const clock = setInterval(() => this.now.set(Date.now()), 30_000);
-    const poll = setInterval(() => this.refreshProgress(), PROGRESS_REFRESH_MS);
-    this.destroyRef.onDestroy(() => {
-      clearInterval(clock);
-      clearInterval(poll);
-    });
+    this.destroyRef.onDestroy(() => clearInterval(clock));
   }
 
   protected async finish(): Promise<void> {
     this.closing.set(true);
     this.error.set(null);
     try {
+      this.live.stop();
       await this.stories.close(this.story().id);
       await this.router.navigateByUrl(URLS.teacher.sessionLoading(this.story().id));
     } catch (error) {
       this.error.set(errorMessage(error, 'No se pudo cerrar la historia.'));
+      this.live.start();
     } finally {
       this.closing.set(false);
     }

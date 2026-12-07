@@ -7,13 +7,18 @@ import com.project.iread_back.controller.response.StoryResponse;
 import com.project.iread_back.controller.response.StorySummaryResponse;
 import com.project.iread_back.controller.response.StudentStoryResponse;
 import com.project.iread_back.controller.response.VocabularyResponse;
+import com.project.iread_back.controller.response.WaitingRoomResponse;
+import com.project.iread_back.controller.response.WaitingStudentResponse;
 import com.project.iread_back.entity.AnswerOption;
 import com.project.iread_back.entity.Question;
 import com.project.iread_back.entity.Story;
+import com.project.iread_back.entity.StudentAttempt;
+import com.project.iread_back.repository.projection.StoryAttemptCounts;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -25,10 +30,10 @@ public class StoryMapper {
         return new StoryResponse(
                 story.getId(),
                 story.getTitle(),
-                story.getAccessWord(),
+                story.getAccessCode(),
+                story.status(now),
                 story.getMode(),
                 mediaMapper.toResponse(story.getCoverMedia()),
-                story.getDurationHours(),
                 story.isActive(),
                 story.isOpen(now),
                 story.getStartedAt(),
@@ -39,19 +44,21 @@ public class StoryMapper {
         );
     }
 
-    public StorySummaryResponse toSummary(Story story, long studentCount, Instant now) {
+    public StorySummaryResponse toSummary(Story story, StoryAttemptCounts counts, Instant now) {
         return new StorySummaryResponse(
                 story.getId(),
                 story.getTitle(),
-                story.getAccessWord(),
+                story.getAccessCode(),
+                story.status(now),
                 story.getMode(),
                 mediaMapper.urlOf(story.getCoverMedia()),
-                story.getDurationHours(),
                 story.isActive(),
                 story.isOpen(now),
                 story.getClosesAt(),
                 story.getQuestions().size(),
-                studentCount,
+                counts.students(),
+                // Cerrada: ya nadie puede estar esperando
+                story.acceptsStudents(now) ? counts.waiting() : 0,
                 story.getCreatedAt()
         );
     }
@@ -64,6 +71,17 @@ public class StoryMapper {
                 story.getQuestions().size(),
                 open,
                 story.getClosesAt()
+        );
+    }
+
+    public WaitingRoomResponse toWaitingRoom(Story story, List<StudentAttempt> waiting, Instant now) {
+        return new WaitingRoomResponse(
+                story.getId(),
+                story.isOpen(now),
+                waiting.size(),
+                waiting.stream()
+                        .map(a -> new WaitingStudentResponse(a.getId(), a.getStudentName(), a.getJoinedAt()))
+                        .toList()
         );
     }
 

@@ -12,11 +12,9 @@ public interface StoryRepository extends JpaRepository<Story, Long> {
     @EntityGraph(attributePaths = "coverMedia")
     List<Story> findAllByTeacherIdOrderByCreatedAtDesc(Long teacherId);
 
-    Optional<Story> findByAccessWord(String accessWord);
+    Optional<Story> findByAccessCode(String accessCode);
 
-    boolean existsByAccessWord(String accessWord);
-
-    boolean existsByAccessWordAndIdNot(String accessWord, Long id);
+    boolean existsByAccessCode(String accessCode);
 
     boolean existsByCoverMediaId(Long mediaId);
 }

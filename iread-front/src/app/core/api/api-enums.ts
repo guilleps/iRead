@@ -1,4 +1,4 @@
-import { MediaKind, StoryMode } from '../../shared/models/story.model';
+import { MediaKind, StoryMode, StoryStatus } from '../../shared/models/story.model';
 
 /**
  * Valores tal como los envía y recibe el backend (iread-back usa los nombres de sus enums Java).
@@ -7,6 +7,7 @@ import { MediaKind, StoryMode } from '../../shared/models/story.model';
  */
 export type ApiStoryMode = 'IMAGES' | 'VIDEOS';
 export type ApiMediaKind = 'IMAGE' | 'VIDEO';
+export type ApiStoryStatus = 'NOT_STARTED' | 'WAITING' | 'OPEN' | 'CLOSED';
 
 const STORY_MODE_TO_API = { images: 'IMAGES', videos: 'VIDEOS' } as const satisfies Record<
   StoryMode,
@@ -16,6 +17,16 @@ const MEDIA_KIND_TO_API = { image: 'IMAGE', video: 'VIDEO' } as const satisfies 
   MediaKind,
   ApiMediaKind
 >;
+
+const STORY_STATUS_TO_API = {
+  'not-started': 'NOT_STARTED',
+  waiting: 'WAITING',
+  open: 'OPEN',
+  closed: 'CLOSED',
+} as const satisfies Record<StoryStatus, ApiStoryStatus>;
+
+export const fromApiStoryStatus = (status: ApiStoryStatus): StoryStatus =>
+  invert(STORY_STATUS_TO_API, status);
 
 export const toApiStoryMode = (mode: StoryMode): ApiStoryMode => STORY_MODE_TO_API[mode];
 export const fromApiStoryMode = (mode: ApiStoryMode): StoryMode => invert(STORY_MODE_TO_API, mode);

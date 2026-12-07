@@ -1,11 +1,13 @@
 package com.project.iread_back.service.impl;
 
 import com.project.iread_back.controller.request.QuestionRequest;
+import com.project.iread_back.controller.request.StartStoryRequest;
 import com.project.iread_back.controller.request.StoryRequest;
 import com.project.iread_back.controller.response.ConsultedWordResponse;
 import com.project.iread_back.controller.response.StoryResponse;
 import com.project.iread_back.controller.response.StoryResultsResponse;
 import com.project.iread_back.controller.response.StorySummaryResponse;
+import com.project.iread_back.controller.response.WaitingRoomResponse;
 import com.project.iread_back.entity.AnswerOption;
 import com.project.iread_back.entity.ConsultedWord;
 import com.project.iread_back.entity.MediaFile;
@@ -16,11 +18,14 @@ import com.project.iread_back.entity.VocabularyEntry;
 import com.project.iread_back.enumeration.MediaKind;
 import com.project.iread_back.enumeration.StoryMode;
 import com.project.iread_back.exception.BusinessRuleException;
+import com.project.iread_back.exception.InvalidRequestException;
 import com.project.iread_back.exception.ResourceNotFoundException;
 import com.project.iread_back.mapper.AttemptMapper;
 import com.project.iread_back.mapper.StoryMapper;
 import com.project.iread_back.repository.StoryRepository;
 import com.project.iread_back.repository.StudentAttemptRepository;
+import com.project.iread_back.repository.projection.StoryAttemptCounts;
+import com.project.iread_back.service.AccessCodeGenerator;
 import com.project.iread_back.service.MediaService;
 import com.project.iread_back.service.StoryService;
 import com.project.iread_back.service.TeacherService;
@@ -31,12 +36,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +56,7 @@ public class StoryServiceImpl implements StoryService {
     private final StudentAttemptRepository attemptRepository;
     private final TeacherService teacherService;
     private final MediaService mediaService;
+    private final AccessCodeGenerator accessCodeGenerator;
     private final StoryMapper storyMapper;
     private final AttemptMapper attemptMapper;
     private final Clock clock;
@@ -55,17 +64,11 @@ public class StoryServiceImpl implements StoryService {
     @Override
     @Transactional
     public StoryResponse create(Long teacherId, StoryRequest request) {
-        String accessWord = request.accessWord().trim();
-        if (storyRepository.existsByAccessWord(accessWord)) {
-            throw accessWordTaken(accessWord);
-        }
         Story story = new Story(
                 teacherService.getEntity(teacherId),
                 request.title().trim(),
-                accessWord,
                 request.mode(),
                 cover(teacherId, request.coverMediaId()),
-                request.durationHours(),
                 questions(teacherId, request)
         );
         return storyMapper.toResponse(storyRepository.saveAndFlush(story), now());
@@ -75,8 +78,12 @@ public class StoryServiceImpl implements StoryService {
     @Transactional(readOnly = true)
     public List<StorySummaryResponse> findAll(Long teacherId) {
         Instant now = now();
+        Map<Long, StoryAttemptCounts> counts = attemptRepository
+                .countByTeacher(teacherId, StudentAttempt.presentSince(now)).stream()
+                .collect(Collectors.toMap(StoryAttemptCounts::storyId, Function.identity()));
         return storyRepository.findAllByTeacherIdOrderByCreatedAtDesc(teacherId).stream()
-                .map(story -> storyMapper.toSummary(story, attemptRepository.countByStoryId(story.getId()), now))
+                .map(story -> storyMapper.toSummary(
+                        story, counts.getOrDefault(story.getId(), StoryAttemptCounts.NONE), now))
                 .toList();
     }
 
@@ -93,22 +100,15 @@ public class StoryServiceImpl implements StoryService {
         if (story.isOpen(now())) {
             throw new BusinessRuleException("Cierra la historia antes de editarla");
         }
-        if (attemptRepository.existsByStoryId(storyId)) {
+        if (attemptRepository.hasStarted(storyId)) {
             throw new BusinessRuleException(
                     "La historia ya tiene respuestas de estudiantes; crea una nueva para cambiar su contenido");
         }
-        String accessWord = request.accessWord().trim();
-        if (storyRepository.existsByAccessWordAndIdNot(accessWord, storyId)) {
-            throw accessWordTaken(accessWord);
-        }
-
         List<Long> previousMedia = story.mediaIds();
         story.update(
                 request.title().trim(),
-                accessWord,
                 request.mode(),
                 cover(teacherId, request.coverMediaId()),
-                request.durationHours(),
                 questions(teacherId, request)
         );
         storyRepository.saveAndFlush(story);
@@ -130,13 +130,45 @@ public class StoryServiceImpl implements StoryService {
 
     @Override
     @Transactional
-    public StoryResponse start(Long teacherId, Long storyId) {
+    public StoryResponse prepareSession(Long teacherId, Long storyId) {
         Story story = findOwned(teacherId, storyId);
         Instant now = now();
-        if (!story.isOpen(now)) {
-            story.start(now);
+        if (story.isOpen(now)) {
+            throw new BusinessRuleException("La historia está en curso; termínala antes de cambiar su código");
         }
+        attemptRepository.deleteWaiting(storyId);
+        story.prepareSession(accessCodeGenerator.next());
+        storyRepository.saveAndFlush(story);
         return storyMapper.toResponse(story, now);
+    }
+
+    @Override
+    @Transactional
+    public StoryResponse start(Long teacherId, Long storyId, StartStoryRequest request) {
+        Story story = findOwned(teacherId, storyId);
+        Instant now = now();
+        if (story.isOpen(now)) {
+            return storyMapper.toResponse(story, now);
+        }
+        Instant closesAt = closesAt(request, now);
+        if (!story.isWaitingToStart()) {
+            // Cada sesión tiene su propio código: el de una sesión anterior ya no sirve.
+            story.prepareSession(accessCodeGenerator.next());
+        }
+        story.start(now, closesAt);
+        storyRepository.saveAndFlush(story);
+        return storyMapper.toResponse(story, now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public WaitingRoomResponse waitingRoom(Long teacherId, Long storyId) {
+        Story story = findOwned(teacherId, storyId);
+        Instant now = now();
+        List<StudentAttempt> waiting = story.acceptsStudents(now)
+                ? attemptRepository.findWaiting(storyId, StudentAttempt.presentSince(now))
+                : List.of();
+        return storyMapper.toWaitingRoom(story, waiting, now);
     }
 
     @Override
@@ -149,7 +181,7 @@ public class StoryServiceImpl implements StoryService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public StoryResultsResponse results(Long teacherId, Long storyId) {
         return buildResults(findOwned(teacherId, storyId));
     }
@@ -183,8 +215,36 @@ public class StoryServiceImpl implements StoryService {
         );
     }
 
+    /** Hora de cierre pedida, dentro de los límites permitidos. */
+    private static Instant closesAt(StartStoryRequest request, Instant now) {
+        Instant closesAt = request.closesAt() != null
+                ? request.closesAt()
+                : now.plus(Duration.ofMinutes(request.durationMinutes()));
+        Duration availability = Duration.between(now, closesAt);
+        if (availability.compareTo(Story.MIN_AVAILABILITY) < 0
+                || availability.compareTo(Story.MAX_AVAILABILITY) > 0) {
+            throw new InvalidRequestException(
+                    "La historia debe quedar disponible entre 5 minutos y 30 días desde ahora");
+        }
+        return closesAt;
+    }
+
+    /**
+     * Terminada la sesión, quienes seguían respondiendo quedan con lo que alcanzaron a responder:
+     * lo demás queda vacío y no suma puntos.
+     */
+    private void finishInProgress(Story story, Instant now) {
+        if (story.isOpen(now)) {
+            return;
+        }
+        attemptRepository.findInProgress(story.getId())
+                .forEach(attempt -> attempt.finish(story.getQuestions(), true, now));
+    }
+
     private StoryResultsResponse buildResults(Story story) {
-        List<StudentAttempt> attempts = attemptRepository.findAllByStoryIdOrderByStartedAtAsc(story.getId());
+        finishInProgress(story, now());
+        // Quien se quedó en la sala de espera no participó: no cuenta en los resultados.
+        List<StudentAttempt> attempts = attemptRepository.findStarted(story.getId());
         List<StudentAttempt> finished = attempts.stream().filter(StudentAttempt::isFinished).toList();
 
         BigDecimal average = finished.isEmpty()
@@ -218,10 +278,6 @@ public class StoryServiceImpl implements StoryService {
         totals.forEach((word, count) -> words.add(new ConsultedWordResponse(word, count)));
         words.sort(Comparator.comparingInt(ConsultedWordResponse::count).reversed());
         return words.stream().limit(TOP_CONSULTED_WORDS).toList();
-    }
-
-    private static BusinessRuleException accessWordTaken(String accessWord) {
-        return new BusinessRuleException("La palabra de acceso \"" + accessWord + "\" ya está en uso");
     }
 
     private Instant now() {

@@ -1,12 +1,14 @@
-import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { errorMessage } from '../../../core/api/api-error';
 import { URLS } from '../../../core/routing/app-paths';
 import { CardPage } from '../../../shared/components/card-page/card-page';
+import { ACCESS_CODE_LENGTH } from '../../../shared/models/story.model';
+import { isAccessCode } from '../../../shared/utils/access-code';
 import { StudentSession } from '../student-session';
 
-/** Mismo límite que `AttemptStartRequest` del backend. */
+/** Mismo límite que `AttemptJoinRequest` del backend. */
 const MIN_NAME = 2;
 const MAX_NAME = 60;
 
@@ -29,10 +31,13 @@ export class StudentAccess implements OnInit {
   private readonly session = inject(StudentSession);
 
   protected readonly maxName = MAX_NAME;
+  protected readonly codeLength = ACCESS_CODE_LENGTH;
   protected readonly step = signal<1 | 2>(1);
-  protected readonly code = signal(this.session.accessWord());
+  protected readonly code = signal(this.session.accessCode());
+  protected readonly codeComplete = computed(() => isAccessCode(this.code()));
   protected readonly name = signal(this.session.name());
   protected readonly checking = signal(false);
+  protected readonly joining = signal(false);
   protected readonly codeError = signal<string | null>(null);
   protected readonly nameError = signal<string | null>(null);
   /** Título de la historia validada (se muestra en el paso 2). */
@@ -47,7 +52,7 @@ export class StudentAccess implements OnInit {
   }
 
   protected async submitCode(): Promise<void> {
-    if (!this.code().trim() || this.checking()) return;
+    if (!this.codeComplete() || this.checking()) return;
     this.checking.set(true);
     this.codeError.set(null);
     try {
@@ -62,14 +67,24 @@ export class StudentAccess implements OnInit {
     }
   }
 
-  protected submitName(): void {
+  /** Registra al estudiante en la sala de espera: desde aquí el docente ya lo ve. */
+  protected async submitName(): Promise<void> {
     const name = this.name().trim();
     if (name.length < MIN_NAME) {
       this.nameError.set(`Tu nombre debe tener al menos ${MIN_NAME} letras.`);
       return;
     }
+    if (this.joining()) return;
+    this.joining.set(true);
     this.nameError.set(null);
-    this.session.setName(name);
-    this.router.navigateByUrl(URLS.student.waitingRoom);
+    try {
+      await this.session.join(name);
+      await this.router.navigateByUrl(URLS.student.waitingRoom);
+    } catch (error) {
+      // 404/410: la historia se eliminó o cerró mientras escribía su nombre.
+      this.nameError.set(errorMessage(error));
+    } finally {
+      this.joining.set(false);
+    }
   }
 }

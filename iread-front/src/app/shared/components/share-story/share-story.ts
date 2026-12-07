@@ -1,15 +1,18 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { URLS } from '../../../core/routing/app-paths';
-import { Story } from '../../models/story.model';
+import { formatAccessCode } from '../../utils/access-code';
 
-/** Lo único que hace falta para compartir una historia. */
-export type ShareableStory = Pick<Story, 'title' | 'accessWord'>;
+/** Lo único que hace falta para compartir una historia (con su sesión preparada). */
+export interface ShareableStory {
+  title: string;
+  accessCode: string;
+}
 
 /**
  * Panel para compartir una historia con los estudiantes:
  * enlace directo (solo ingresan su nombre), botón copiar, código QR descargable
- * y la palabra de acceso por si prefieren escribirla.
+ * y el código de acceso por si prefieren escribirlo.
  */
 @Component({
   selector: 'app-share-story',
@@ -65,12 +68,13 @@ export type ShareableStory = Pick<Story, 'title' | 'accessWord'>;
         }
       </div>
 
-      <!-- Palabra de acceso -->
+      <!-- Código de acceso -->
       <p class="text-center text-sm text-gray-600">
-        O comparte la palabra de acceso:
-        <span class="ml-1 rounded-full bg-brand-blue/10 px-3 py-1 font-bold text-brand-blue">{{
-          story().accessWord
-        }}</span>
+        O comparte el código:
+        <span
+          class="ml-1 rounded-full bg-brand-blue/10 px-3 py-1 font-bold tracking-widest text-brand-blue tabular-nums"
+          >{{ code() }}</span
+        >
       </p>
     </div>
   `,
@@ -83,8 +87,9 @@ export class ShareStory {
 
   protected readonly linkId = `share-link-${Math.random().toString(36).slice(2, 8)}`;
   protected readonly link = computed(
-    () => `${this.origin}${URLS.student.join(this.story().accessWord)}`,
+    () => `${this.origin}${URLS.student.join(this.story().accessCode)}`,
   );
+  protected readonly code = computed(() => formatAccessCode(this.story().accessCode));
   protected readonly fileName = computed(
     () =>
       `qr-${this.story()
