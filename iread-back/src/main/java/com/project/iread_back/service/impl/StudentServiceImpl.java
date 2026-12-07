@@ -22,6 +22,7 @@ import com.project.iread_back.repository.StoryRepository;
 import com.project.iread_back.repository.StudentAttemptRepository;
 import com.project.iread_back.service.StudentService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +42,10 @@ public class StudentServiceImpl implements StudentService {
     private final AttemptMapper attemptMapper;
     private final Clock clock;
 
+    /** Tope de estudiantes conectados a la vez en una historia (evita llenarla de participantes falsos). */
+    @Value("${app.students.max-per-story:100}")
+    private int maxStudentsPerStory;
+
     @Override
     @Transactional(readOnly = true)
     public StoryAccessResponse access(String accessCode) {
@@ -54,6 +59,10 @@ public class StudentServiceImpl implements StudentService {
     public AttemptStatusResponse join(String accessCode, AttemptJoinRequest request) {
         Story story = findJoinable(accessCode);
         Instant now = clock.instant();
+        if (attemptRepository.countActive(story.getId(), StudentAttempt.presentSince(now)) >= maxStudentsPerStory) {
+            throw new BusinessRuleException("La historia ya tiene el máximo de " + maxStudentsPerStory
+                    + " estudiantes conectados. Pídele ayuda a tu docente.");
+        }
         StudentAttempt attempt = attemptRepository.save(
                 new StudentAttempt(story, request.studentName().trim(), now));
         return attemptMapper.toStatus(attempt, story, now);

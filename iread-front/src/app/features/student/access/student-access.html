@@ -31,9 +31,13 @@
       <button
         type="submit"
         class="btn btn-orange btn-block mt-6"
-        [disabled]="!codeComplete() || checking()"
+        [disabled]="!codeComplete() || checking() || cooldown.active()"
       >
-        {{ checking() ? 'Buscando la historia…' : 'Comenzar' }}
+        @if (cooldown.active()) {
+          Espera {{ cooldown.remaining() }} s
+        } @else {
+          {{ checking() ? 'Buscando la historia…' : 'Comenzar' }}
+        }
       </button>
     </form>
   } @else {
@@ -88,9 +92,13 @@
       <button
         type="submit"
         class="btn btn-orange btn-block mt-6"
-        [disabled]="!name().trim() || joining()"
+        [disabled]="!name().trim() || joining() || cooldown.active()"
       >
-        {{ joining() ? 'Ingresando…' : 'Ir a la Historia' }}
+        @if (cooldown.active()) {
+          Espera {{ cooldown.remaining() }} s
+        } @else {
+          {{ joining() ? 'Ingresando…' : 'Ir a la Historia' }}
+        }
       </button>
     </form>
   }

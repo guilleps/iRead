@@ -141,7 +141,7 @@ Quoted numbers are the maximum `VARCHAR` length.
 | `story` | `access_code` is unique across all stories. A new one is generated for each session. The status (`NOT_STARTED`, `WAITING`, `OPEN`, `CLOSED`) is not stored: it is derived from `access_code`, `started_at`, `active` and `closes_at`. |
 | `question`, `answer_option` | `position` sets the order. The limits of 2–20 questions and 2–10 options are validated by the API, not by the database. |
 | `student_answer` | `UNIQUE (attempt_id, question_id)`: one answer per question. |
-| `student_attempt` | The score is calculated on the server when the attempt finishes. If the story closes first, pending questions are saved with `option_id` NULL. |
+| `student_attempt` | The score is calculated on the server when the attempt finishes. If the story closes first, pending questions are saved with `option_id` NULL. At most `app.students.max-per-story` (100) active attempts per story (waiting with a recent heartbeat, or answering), validated by the API. |
 | `account_token` | Only the token hash is stored. Each token is single-use (`used_at`). |
 
 ## Cascading Deletes

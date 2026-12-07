@@ -37,6 +37,7 @@ public class AuthController {
     @ApiResponse(responseCode = "201", description = "Cuenta creada; falta confirmar el correo")
     @ApiResponse(responseCode = "400", description = "Datos inválidos (detalle por campo en `errors`)")
     @ApiResponse(responseCode = "409", description = "El correo ya está registrado")
+    @ApiResponse(responseCode = "429", description = "Demasiados registros desde esta IP; ver Retry-After")
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public RegisterResponse register(@Valid @RequestBody TeacherRegisterRequest request) {
@@ -61,6 +62,7 @@ public class AuthController {
                     + "registrados. Invalida los enlaces anteriores. Máximo un reenvío por minuto.")
     @ApiResponse(responseCode = "202", description = "Si la cuenta existe y no está confirmada, se envió el correo")
     @ApiResponse(responseCode = "400", description = "Correo inválido")
+    @ApiResponse(responseCode = "429", description = "Demasiadas solicitudes desde esta IP; ver Retry-After")
     @PostMapping("/resend-confirmation")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MessageResponse resendConfirmation(@Valid @RequestBody ResendConfirmationRequest request) {
@@ -74,7 +76,7 @@ public class AuthController {
     @ApiResponse(responseCode = "200", description = "Sesión iniciada")
     @ApiResponse(responseCode = "400", description = "Datos inválidos")
     @ApiResponse(responseCode = "401", description = "Correo o contraseña incorrectos, o cuenta sin confirmar")
-    @ApiResponse(responseCode = "429", description = "Demasiados intentos; ver cabecera Retry-After")
+    @ApiResponse(responseCode = "429", description = "Demasiados intentos (con ese correo o desde esta IP); ver Retry-After")
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
