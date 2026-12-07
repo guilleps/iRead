@@ -1,11 +1,12 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { errorMessage } from '../../../core/api/api-error';
+import { errorMessage, hasStatus } from '../../../core/api/api-error';
 import { URLS } from '../../../core/routing/app-paths';
 import { CardPage } from '../../../shared/components/card-page/card-page';
 import { ACCESS_CODE_LENGTH } from '../../../shared/models/story.model';
 import { isAccessCode } from '../../../shared/utils/access-code';
+import { createCooldown } from '../../../shared/utils/cooldown';
 import { StudentSession } from '../student-session';
 
 /** Mismo límite que `AttemptJoinRequest` del backend. */
@@ -42,6 +43,14 @@ export class StudentAccess implements OnInit {
   protected readonly nameError = signal<string | null>(null);
   /** Título de la historia validada (se muestra en el paso 2). */
   protected readonly storyTitle = signal<string | null>(null);
+  /**
+   * Tras muchos códigos incorrectos el backend responde 429: se espera lo que indique
+   * Retry-After antes de dejar reintentar (y al terminar se quita el aviso).
+   */
+  protected readonly cooldown = createCooldown(() => {
+    this.codeError.set(null);
+    this.nameError.set(null);
+  });
 
   ngOnInit(): void {
     const code = this.linkCode()?.trim();
@@ -52,7 +61,7 @@ export class StudentAccess implements OnInit {
   }
 
   protected async submitCode(): Promise<void> {
-    if (!this.codeComplete() || this.checking()) return;
+    if (!this.codeComplete() || this.checking() || this.cooldown.active()) return;
     this.checking.set(true);
     this.codeError.set(null);
     try {
@@ -61,7 +70,9 @@ export class StudentAccess implements OnInit {
       this.storyTitle.set(access.title);
       this.step.set(2);
     } catch (error) {
-      this.codeError.set(errorMessage(error));
+      this.codeError.set(
+        this.describe(error, 'Demasiados códigos incorrectos. Revisa el código con tu docente.'),
+      );
     } finally {
       this.checking.set(false);
     }
@@ -74,7 +85,7 @@ export class StudentAccess implements OnInit {
       this.nameError.set(`Tu nombre debe tener al menos ${MIN_NAME} letras.`);
       return;
     }
-    if (this.joining()) return;
+    if (this.joining() || this.cooldown.active()) return;
     this.joining.set(true);
     this.nameError.set(null);
     try {
@@ -82,9 +93,20 @@ export class StudentAccess implements OnInit {
       await this.router.navigateByUrl(URLS.student.waitingRoom);
     } catch (error) {
       // 404/410: la historia se eliminó o cerró mientras escribía su nombre.
-      this.nameError.set(errorMessage(error));
+      this.nameError.set(
+        this.describe(error, 'Demasiados ingresos desde esta conexión. Espera un momento.'),
+      );
     } finally {
       this.joining.set(false);
     }
+  }
+
+  /** Mensaje del error; si es un 429, además bloquea el formulario durante la espera. */
+  private describe(error: unknown, tooManyMessage: string): string {
+    if (hasStatus(error, 429)) {
+      this.cooldown.start(error.retryAfter ?? 30);
+      return tooManyMessage;
+    }
+    return errorMessage(error);
   }
 }

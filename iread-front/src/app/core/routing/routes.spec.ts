@@ -606,6 +606,49 @@ describe('Rutas de la app', () => {
       expect(url()).toBe(URLS.student.waitingRoom);
     });
 
+    it('tras muchos códigos incorrectos (429) espera lo que indica el backend', async () => {
+      backend.seedStory({ title: 'Risitos de Oro en el Bosque', accessCode: '4829173' });
+      backend.accessFailureLimit = 2;
+      backend.accessRetryAfterSeconds = 3;
+      await harness.navigateByUrl(URLS.student.access);
+      const submit = () => root().querySelector('button[type="submit"]') as HTMLButtonElement;
+      const tryCode = async (code: string) => {
+        type('#accessCode', code);
+        await harness.fixture.whenStable();
+        submit().click();
+        await settle();
+      };
+
+      await tryCode('1000000');
+      await tryCode('1000001');
+      expect(root().textContent).toContain('El código no corresponde a ninguna historia');
+
+      // Solo la cuenta regresiva (setInterval); `settle` sigue usando setTimeout real.
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        await tryCode('4829173'); // bloqueada: ni el código correcto pasa
+        expect(root().textContent).toContain('Demasiados códigos incorrectos');
+        expect(submit().disabled).toBe(true);
+        expect(submit().textContent).toContain('Espera 3 s');
+
+        vi.advanceTimersByTime(1000);
+        await harness.fixture.whenStable();
+        expect(submit().textContent).toContain('Espera 2 s');
+
+        vi.advanceTimersByTime(2000);
+        await harness.fixture.whenStable();
+        expect(submit().disabled).toBe(false);
+        expect(root().textContent).not.toContain('Demasiados códigos incorrectos');
+      } finally {
+        vi.useRealTimers();
+      }
+
+      backend.accessFailureLimit = Infinity; // pasó la espera
+      submit().click();
+      await settle();
+      expect(root().textContent).toContain('Ingresa tu nombre');
+    });
+
     it('un código que no existe muestra el mensaje del backend', async () => {
       await harness.navigateByUrl(URLS.student.join('1000000'));
       await settle();
