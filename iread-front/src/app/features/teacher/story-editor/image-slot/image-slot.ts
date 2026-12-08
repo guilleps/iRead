@@ -16,11 +16,13 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
     @if (media(); as current) {
       <app-media-view [media]="current" />
       <div class="mt-3 flex gap-2">
-        <label class="btn btn-outline btn-sm cursor-pointer">
+        <label
+          class="btn btn-secondary btn-sm cursor-pointer focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-brand-blue"
+        >
           Reemplazar
           <input type="file" class="sr-only" [accept]="accept" (change)="onReplace($event)" />
         </label>
-        <button type="button" class="btn btn-sm text-red-600 hover:bg-red-50" (click)="clear()">
+        <button type="button" class="btn btn-sm text-bad hover:bg-bad-soft" (click)="clear()">
           Quitar
         </button>
       </div>
@@ -28,21 +30,23 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
       <app-file-drop
         [accept]="accept"
         title="Arrastra una imagen o haz clic para elegirla"
-        hint="JPG, PNG, WebP o GIF · máximo 20 MB"
+        hint="JPG, PNG, WebP o GIF, de hasta 20 MB."
         (picked)="upload($event)"
       />
     }
 
     @if (progress(); as value) {
       <div class="mt-3" role="status">
-        <p class="mb-1 text-sm text-gray-600">Subiendo imagen… {{ (value * 100).toFixed(0) }}%</p>
-        <div class="h-2 overflow-hidden rounded-full bg-gray-200">
-          <div class="h-full bg-brand-orange transition-all" [style.width.%]="value * 100"></div>
+        <p class="mb-1 text-[0.9375rem] text-ink-soft">
+          Subiendo imagen… {{ (value * 100).toFixed(0) }}%
+        </p>
+        <div class="h-2 overflow-hidden rounded-full bg-rule">
+          <div class="h-full bg-brand-blue transition-all" [style.width.%]="value * 100"></div>
         </div>
       </div>
     }
     @if (error(); as message) {
-      <p class="mt-3 text-sm font-medium text-red-600" role="alert">{{ message }}</p>
+      <p class="field-error mt-3" role="alert">{{ message }}</p>
     }
   `,
 })

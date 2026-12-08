@@ -1,90 +1,112 @@
-<header class="px-4">
-  <img
-    src="assets/logos/logo-learn-play-tech.webp"
-    alt="Learn Play Tech"
-    width="200"
-    height="200"
-    class="size-32 md:size-50"
-  />
-</header>
-
-<!-- Hero -->
-<section class="px-4 text-center md:-mt-36">
-  <p class="font-bold">Lanzamiento</p>
-  <p class="text-2xl md:text-3xl">
-    Revoluciona la manera de evaluar <br />
-    el hábito lector en tus estudiantes
-  </p>
-  <img
-    src="assets/hero-landing-iread.png"
-    alt="Estudiantes leyendo con iRead"
-    width="780"
-    height="250"
-    class="mx-auto -mt-5 h-auto w-full max-w-[780px]"
-  />
-  <p class="mt-2.5 text-lg">
-    Crea historias, compártelas con tus estudiantes <br class="hidden sm:block" />
-    y evalúa su comprensión lectora con su interacción
-  </p>
-  <a [routerLink]="urls.auth.join" class="btn btn-orange mt-3 px-8 py-2 text-lg font-bold"
-    >¡Comienza Ya!</a
-  >
-</section>
-
-<!-- Características -->
-<section class="mt-10 bg-brand-sky py-16">
+<!-- Hero: dos puertas. El docente conoce iRead; el estudiante entra directo con su código. -->
+<section class="px-4 pt-8 pb-14 sm:px-6 md:pt-14 md:pb-20">
   <div
-    class="mx-auto flex max-w-6xl flex-col items-center justify-center gap-10 px-6 lg:flex-row lg:gap-16"
+    class="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14"
   >
-    @for (feature of features; track $index) {
-      <article class="relative h-37.5 w-full max-w-[560px]">
-        <div
-          class="absolute top-1/2 left-0 z-10 grid size-37.5 -translate-y-1/2 place-items-center rounded-full bg-black"
+    <div>
+      <h1
+        class="max-w-[13ch] text-[2.75rem] leading-[1.02] font-extrabold tracking-[-0.015em] text-brand-blue sm:text-[3.75rem] lg:text-[4.25rem]"
+      >
+        Leen la historia. Tú ves cuánto la entendieron.
+      </h1>
+      <p class="mt-6 max-w-[34rem] text-xl leading-relaxed text-ink">
+        Arma una historia con imágenes o videos y una pregunta para cada parte. Tus estudiantes
+        entran con un código, sin crear cuentas, y al terminar ves el puntaje de cada uno.
+      </p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a [routerLink]="urls.auth.register" class="btn btn-primary btn-lg">Crear mi cuenta</a>
+        <a [routerLink]="urls.auth.login" class="btn btn-secondary btn-lg">Ya tengo cuenta</a>
+      </div>
+    </div>
+
+    <!-- Puerta del estudiante: cartulina celeste con las fichas del código -->
+    <div
+      class="rounded-[28px] bg-brand-sky px-6 py-9 text-center shadow-[0_10px_0_var(--color-brand-sky-deep)] sm:px-10 sm:py-11"
+    >
+      <h2 class="text-[2rem] leading-tight font-extrabold text-ink">¿Eres estudiante?</h2>
+      <p class="mt-2 text-xl text-ink">Escribe el código que te dio tu docente.</p>
+      <form class="mt-7 flex flex-col items-center" (ngSubmit)="join()">
+        <label for="landingCode" class="sr-only">Código de la historia</label>
+        <app-code-input inputId="landingCode" [(value)]="code" />
+        <button
+          type="submit"
+          class="btn-play mt-7 w-full sm:w-auto sm:min-w-56"
+          [disabled]="!codeComplete()"
         >
-          <svg class="size-16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5">
-            <path stroke-linecap="round" stroke-linejoin="round" [attr.d]="feature.iconPath" />
-          </svg>
-        </div>
-        <div
-          class="ml-12 flex h-full items-center justify-center rounded-[18px] bg-white py-4 pr-5 pl-28 text-center text-lg leading-snug"
-        >
-          <p>{{ feature.text }}</p>
-        </div>
-      </article>
-    }
+          Entrar
+        </button>
+      </form>
+    </div>
   </div>
 </section>
 
-<!-- Objetivos -->
-<h2 class="my-12 text-center text-2xl font-extrabold">Objetivos</h2>
-<section class="relative grid md:grid-cols-2">
-  <!-- Mitad docentes (rosado) / mitad estudiantes (verde) -->
-  @for (goal of goals; track goal.role; let first = $first) {
-    <article
-      class="flex min-h-80 items-center justify-center px-6"
-      [class]="
-        first
-          ? 'order-1 bg-brand-pink pt-12 pb-28 md:py-16 md:pr-44'
-          : 'order-3 bg-brand-green pt-28 pb-12 md:py-16 md:pl-44'
-      "
-    >
-      <div class="w-full max-w-sm rounded-2xl bg-white p-6 text-center">
-        <h3 class="mb-2 text-2xl font-extrabold">{{ goal.role }}</h3>
-        <p class="text-lg leading-snug">{{ goal.description }}</p>
-      </div>
-    </article>
-  }
+<!-- Así funciona: una secuencia real, por eso va numerada -->
+<section class="border-t border-rule bg-desk px-4 py-16 sm:px-6 md:py-20">
+  <div class="mx-auto max-w-6xl">
+    <h2 class="text-[2.25rem] leading-tight font-extrabold text-ink sm:text-[2.75rem]">
+      Así funciona una clase con iRead
+    </h2>
+    <ol class="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+      @for (step of steps; track step.title; let i = $index) {
+        <li>
+          <span
+            class="grid h-[4.25rem] w-14 place-items-center rounded-[14px] pt-1.5 font-display text-[2.25rem] leading-none font-extrabold text-ink shadow-[inset_0_-6px_0_rgb(20_40_80/0.16)]"
+            [class]="tileColor(i)"
+            aria-hidden="true"
+            >{{ i + 1 }}</span
+          >
+          <h3 class="mt-5 text-[1.375rem] leading-snug font-bold text-ink">{{ step.title }}</h3>
+          <p class="mt-2 text-lg leading-relaxed text-ink-soft">{{ step.text }}</p>
+        </li>
+      }
+    </ol>
+  </div>
+</section>
 
-  <!-- Imagen superpuesta en el centro: entre ambas mitades en móvil, al medio en escritorio -->
-  <img
-    src="assets/teacher_lesson_student.webp"
-    alt="Docente enseñando a un estudiante"
-    width="256"
-    height="256"
-    class="relative z-10 order-2 mx-auto -my-24 size-48 rounded-full border-8 border-white object-cover md:absolute md:top-1/2 md:left-1/2 md:my-0 md:size-64 md:-translate-x-1/2 md:-translate-y-1/2"
-  />
+<!-- Para quién es -->
+<section class="px-4 py-16 sm:px-6 md:py-20">
+  <div class="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
+    <img
+      src="assets/teacher_lesson_student.webp"
+      alt="Una docente acompaña a un estudiante mientras escribe en su cuaderno"
+      width="600"
+      height="400"
+      class="h-full max-h-[32rem] w-full rounded-[28px] object-cover"
+    />
+    <div class="grid gap-6">
+      @for (goal of goals; track goal.role) {
+        <article class="rounded-[28px] px-7 py-8 sm:px-9" [class]="goal.field">
+          <h2 class="text-[1.75rem] leading-tight font-extrabold text-ink">{{ goal.role }}</h2>
+          <p class="mt-2 text-xl leading-snug text-ink">{{ goal.description }}</p>
+          <ul class="mt-5 space-y-2">
+            @for (point of goal.points; track point) {
+              <li class="flex items-start gap-3 text-lg text-ink">
+                <svg
+                  class="mt-1 size-5 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke-width="3"
+                  stroke="currentColor"
+                  aria-hidden="true"
+                >
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5" />
+                </svg>
+                {{ point }}
+              </li>
+            }
+          </ul>
+        </article>
+      }
+    </div>
+  </div>
 </section>
 
 <!-- Testimonios -->
-<h2 class="my-12 text-center text-2xl font-extrabold">Testimonios</h2>
-<app-testimonial-carousel />
+<section class="border-t border-rule bg-desk px-4 pt-16 pb-6 sm:px-6 md:pt-20">
+  <h2
+    class="mx-auto max-w-6xl text-[2.25rem] leading-tight font-extrabold text-ink sm:text-[2.75rem]"
+  >
+    Lo que cuentan en el aula
+  </h2>
+  <app-testimonial-carousel class="mt-10" />
+</section>

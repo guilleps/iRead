@@ -1,27 +1,32 @@
-<footer class="bg-black py-3 text-white">
+<footer class="border-t border-rule bg-paper">
   <div
-    class="mx-auto grid max-w-6xl grid-cols-1 items-center gap-6 px-6 text-center md:grid-cols-3"
+    class="mx-auto flex max-w-6xl flex-col items-center gap-5 px-4 py-6 text-center sm:px-6 md:flex-row md:text-left"
   >
-    <!-- Políticas -->
-    <a [routerLink]="urls.terms" class="text-xl font-bold hover:underline"
-      >Términos y Condiciones</a
-    >
+    <img
+      src="assets/logos/logo-learn-play-tech.webp"
+      alt="Learn Play Tech"
+      width="56"
+      height="56"
+      class="size-14"
+    />
+    <p class="text-[0.9375rem] text-ink-soft">
+      iRead es un proyecto de Learn Play Tech.<br class="hidden md:block" />
+      &copy; 2026
+    </p>
 
-    <!-- Logo -->
-    <div class="flex flex-col items-center">
-      <img src="assets/logos/logo-iread-white.webp" alt="iRead" class="mb-2 w-39" />
-      <p class="text-base">Learn Play Tech &#64;2026</p>
-    </div>
-
-    <!-- Redes sociales -->
-    <div class="flex justify-center gap-4">
+    <div class="flex items-center gap-2 md:ml-auto">
+      <a [routerLink]="urls.terms" class="btn btn-quiet btn-sm">Términos y Condiciones</a>
       @for (social of socials; track social.name) {
-        <a [href]="social.href" target="_blank" rel="noopener" [attr.aria-label]="social.name">
-          <img
-            [src]="social.icon"
-            [alt]="social.name"
-            class="size-9 transition hover:scale-105 hover:opacity-80"
-          />
+        <a
+          [href]="social.href"
+          target="_blank"
+          rel="noopener"
+          class="icon-btn"
+          [attr.aria-label]="social.name"
+        >
+          <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path [attr.d]="social.icon" />
+          </svg>
         </a>
       }
     </div>

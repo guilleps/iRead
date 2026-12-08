@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
 import { URLS } from '../../../core/routing/app-paths';
-import { formatAccessCode } from '../../utils/access-code';
+import { CodeTiles } from '../code-tiles/code-tiles';
 
 /** Lo único que hace falta para compartir una historia (con su sesión preparada). */
 export interface ShareableStory {
@@ -16,66 +16,69 @@ export interface ShareableStory {
  */
 @Component({
   selector: 'app-share-story',
+  imports: [CodeTiles],
   host: { class: 'block' },
   template: `
-    <div class="space-y-5 text-left">
+    <div class="space-y-6 text-left">
+      <!-- Código de acceso: las mismas fichas que ven los estudiantes -->
+      <div>
+        <p class="form-label">Código para escribir</p>
+        <app-code-tiles align="start" [code]="story().accessCode" />
+      </div>
+
       <!-- Enlace directo -->
       <div>
-        <label class="form-label mb-1.5" [for]="linkId">Enlace directo</label>
+        <label class="form-label" [for]="linkId">Enlace directo</label>
         <div class="flex gap-2">
           <input
             #linkInput
             [id]="linkId"
             type="text"
             readonly
-            class="input-pill mt-0 min-w-0 flex-1 truncate text-sm"
+            class="input min-w-0 flex-1 truncate text-[0.9375rem]"
             [value]="link()"
             (focus)="linkInput.select()"
           />
           <button
             type="button"
-            class="btn btn-sm shrink-0 gap-1.5 text-white"
-            [class]="copied() ? 'bg-green-600 hover:bg-green-600' : 'bg-black hover:bg-neutral-800'"
+            class="btn shrink-0"
+            [class]="copied() ? 'bg-ok text-white' : 'btn-primary'"
             (click)="copy(linkInput)"
           >
-            {{ copied() ? '¡Copiado!' : 'Copiar' }}
+            {{ copied() ? 'Copiado' : 'Copiar' }}
           </button>
         </div>
-        <p class="mt-1.5 pl-4 text-sm text-gray-500" role="status">
+        <p class="mt-1.5 text-[0.9375rem] text-ink-soft" role="status">
           @if (copyFailed()) {
             Selecciona el enlace y cópialo manualmente (Ctrl + C).
           } @else {
-            Tus estudiantes solo tendrán que ingresar su nombre.
+            Con el enlace, tus estudiantes solo escriben su nombre.
           }
         </p>
       </div>
 
       <!-- Código QR -->
-      <div class="flex flex-col items-center gap-3 rounded-2xl bg-gray-50 p-4">
+      <div class="flex items-center gap-4 rounded-xl bg-desk p-3">
         @if (qr(); as src) {
           <img
             [src]="src"
             [alt]="'Código QR para unirse a ' + story().title"
             width="200"
             height="200"
-            class="size-50 rounded-lg bg-white p-2 ring-1 ring-black/5"
+            class="size-32 shrink-0 rounded-lg bg-paper p-1.5"
           />
-          <a [href]="src" [download]="fileName()" class="btn btn-outline btn-sm">Descargar QR</a>
+          <div>
+            <p class="text-[0.9375rem] text-ink-soft">Para tabletas o celulares con cámara.</p>
+            <a [href]="src" [download]="fileName()" class="btn btn-secondary btn-sm mt-3">
+              Descargar QR
+            </a>
+          </div>
         } @else if (qrFailed()) {
-          <p class="py-8 text-sm text-gray-500">No se pudo generar el código QR.</p>
+          <p class="py-6 text-[0.9375rem] text-ink-soft">No se pudo generar el código QR.</p>
         } @else {
-          <div class="size-50 animate-pulse rounded-lg bg-gray-200" aria-label="Generando QR"></div>
+          <div class="size-32 animate-pulse rounded-lg bg-rule" aria-label="Generando QR"></div>
         }
       </div>
-
-      <!-- Código de acceso -->
-      <p class="text-center text-sm text-gray-600">
-        O comparte el código:
-        <span
-          class="ml-1 rounded-full bg-brand-blue/10 px-3 py-1 font-bold tracking-widest text-brand-blue tabular-nums"
-          >{{ code() }}</span
-        >
-      </p>
     </div>
   `,
 })
@@ -89,7 +92,6 @@ export class ShareStory {
   protected readonly link = computed(
     () => `${this.origin}${URLS.student.join(this.story().accessCode)}`,
   );
-  protected readonly code = computed(() => formatAccessCode(this.story().accessCode));
   protected readonly fileName = computed(
     () =>
       `qr-${this.story()
@@ -116,7 +118,7 @@ export class ShareStory {
             width: 400,
             margin: 1,
             errorCorrectionLevel: 'M',
-            color: { dark: '#111827', light: '#ffffff' },
+            color: { dark: '#142850', light: '#ffffff' },
           }),
         )
         .then((dataUrl) => !cancelled && this.qr.set(dataUrl))

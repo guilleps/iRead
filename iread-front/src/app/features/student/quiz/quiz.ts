@@ -2,6 +2,8 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { Router } from '@angular/router';
 import { errorMessage, hasStatus } from '../../../core/api/api-error';
 import { URLS } from '../../../core/routing/app-paths';
+import { tileColor } from '../../../shared/components/code-tiles/code-tiles';
+import { IreadLoader } from '../../../shared/components/iread-loader/iread-loader';
 import { MediaView } from '../../../shared/components/media-view/media-view';
 import { ConsultedWord } from '../../../shared/models/story.model';
 import { AttemptResult } from '../../../shared/models/student.model';
@@ -22,12 +24,13 @@ export const QUIZ_CHECK_MS = 5000;
  */
 @Component({
   selector: 'app-quiz',
-  imports: [MediaView],
+  imports: [MediaView, IreadLoader],
   templateUrl: './quiz.html',
   host: { class: 'flex flex-1 flex-col' },
 })
 export class Quiz implements OnInit {
   protected readonly letters = LETTERS;
+  protected readonly tileColor = tileColor;
 
   private readonly session = inject(StudentSession);
   private readonly router = inject(Router);
@@ -70,9 +73,15 @@ export class Quiz implements OnInit {
   protected readonly progress = computed(() =>
     Math.round((this.index() / this.questions.length) * 100),
   );
-  protected readonly scorePercent = computed(() => {
+  /** Una ficha por pregunta: primero las acertadas, luego las falladas y las sin responder. */
+  protected readonly resultTiles = computed(() => {
     const r = this.result();
-    return r ? (r.score / r.maxScore) * 100 : 0;
+    if (!r) return [];
+    return [
+      ...Array<'ok'>(r.correctCount).fill('ok'),
+      ...Array<'bad'>(r.incorrectCount).fill('bad'),
+      ...Array<'none'>(r.unansweredCount).fill('none'),
+    ];
   });
   /** Mensaje del resultado según cuántas acertó. */
   protected readonly resultMessage = computed(() => {

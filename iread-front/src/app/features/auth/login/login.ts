@@ -16,8 +16,8 @@ const safeReturnUrl = (url: string | undefined) =>
   imports: [ReactiveFormsModule, RouterLink, CardPage, FormField],
   host: { class: 'flex flex-1 flex-col' },
   template: `
-    <app-card-page heading="Iniciar Sesión" [backLink]="urls.auth.join">
-      <p class="text-xl leading-relaxed text-gray-600">Ingresa con tu cuenta de docente.</p>
+    <app-card-page heading="Iniciar sesión" [backLink]="urls.auth.join">
+      <p class="text-lg leading-relaxed text-ink-soft">Ingresa con tu cuenta de docente.</p>
 
       <form [formGroup]="form" (ngSubmit)="submit()" class="mt-8 space-y-5 text-left" novalidate>
         <app-form-field
@@ -36,15 +36,19 @@ const safeReturnUrl = (url: string | undefined) =>
         />
 
         @if (error(); as message) {
-          <p class="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">
+          <p class="notice-bad" role="alert">
             {{ message }}
           </p>
         }
 
-        <button type="submit" class="btn btn-black btn-block mt-3" [disabled]="submitting()">
+        <button
+          type="submit"
+          class="btn btn-primary btn-lg btn-block mt-2"
+          [disabled]="submitting()"
+        >
           {{ submitting() ? 'Ingresando…' : 'Ingresar' }}
         </button>
-        <p class="text-center text-sm text-gray-500">
+        <p class="text-center text-[0.9375rem] text-ink-soft">
           ¿No te llegó el correo de confirmación?
           <a [routerLink]="urls.auth.confirm" class="font-semibold text-brand-blue hover:underline"
             >Reenviar enlace</a
@@ -52,8 +56,8 @@ const safeReturnUrl = (url: string | undefined) =>
         </p>
       </form>
 
-      <div class="divider-text my-8">¿No tienes cuenta?</div>
-      <a [routerLink]="urls.auth.register" class="btn btn-outline w-full">Regístrate</a>
+      <div class="divider-text my-7">¿No tienes cuenta?</div>
+      <a [routerLink]="urls.auth.register" class="btn btn-secondary btn-lg btn-block">Regístrate</a>
     </app-card-page>
   `,
 })

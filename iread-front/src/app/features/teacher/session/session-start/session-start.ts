@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   Component,
   computed,
@@ -11,6 +12,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { errorMessage } from '../../../../core/api/api-error';
 import { URLS } from '../../../../core/routing/app-paths';
+import { CodeTiles, tileColor } from '../../../../shared/components/code-tiles/code-tiles';
 import { ConfirmService } from '../../../../shared/components/confirm-dialog/confirm.service';
 import { Dialog } from '../../../../shared/components/dialog/dialog';
 import { Page } from '../../../../shared/components/page/page';
@@ -30,12 +32,15 @@ export const WAITING_ROOM_REFRESH_MS = 3000;
  */
 @Component({
   selector: 'app-session-start',
-  imports: [Page, RouterLink, Dialog, ShareStory, AvailabilityPicker],
+  imports: [Page, RouterLink, Dialog, ShareStory, AvailabilityPicker, CodeTiles],
   templateUrl: './session-start.html',
   host: { class: 'flex flex-1 flex-col' },
 })
 export class SessionStart implements OnInit {
   protected readonly urls = URLS;
+  protected readonly tileColor = tileColor;
+  /** Dirección que el docente dicta o proyecta (ej. iread.pe). */
+  protected readonly host = inject(DOCUMENT).location.host;
 
   /** Resuelta por storyResolver. */
   readonly story = input.required<Story>();

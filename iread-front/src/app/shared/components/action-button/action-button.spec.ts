@@ -34,10 +34,10 @@ describe('ActionButton', () => {
   it('combina sus estilos con las clases de tamaño del uso', async () => {
     const { add, remove } = await render();
     expect(add.classList).toContain('size-8');
-    expect(add.classList).toContain('rounded-full');
-    expect(add.classList).toContain('bg-brand-orange/10');
+    expect(add.classList).toContain('rounded-lg');
+    expect(add.classList).toContain('bg-brand-blue/8');
     expect(remove.classList).toContain('px-3');
-    expect(remove.classList).toContain('bg-gray-100');
+    expect(remove.classList).toContain('bg-desk');
   });
 
   it('es un <button type="button"> nativo: hace clic, se desactiva y conserva aria-label', async () => {

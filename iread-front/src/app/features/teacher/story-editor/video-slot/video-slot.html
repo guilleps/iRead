@@ -2,20 +2,22 @@
   <!-- Clip ya asignado a esta pregunta -->
   <app-media-view [media]="current" />
   <div class="mt-3 flex gap-2">
-    <button type="button" class="btn btn-outline btn-sm" (click)="clear()">Cambiar clip</button>
+    <button type="button" class="btn btn-secondary btn-sm" (click)="clear()">Cambiar clip</button>
   </div>
 } @else {
   <!-- Pestañas -->
   <div
-    class="mb-4 inline-flex rounded-full bg-gray-100 p-1 text-sm"
+    class="mb-4 inline-flex rounded-[10px] border-[1.5px] border-rule bg-paper p-0.5"
     role="tablist"
     aria-label="Cómo agregar el video"
   >
     <button
       type="button"
       role="tab"
-      class="cursor-pointer rounded-full px-4 py-1.5 font-medium transition"
-      [class]="tab() === 'upload' ? 'bg-white shadow-sm' : 'text-gray-600 hover:text-black'"
+      class="h-9 cursor-pointer rounded-lg px-3.5 pt-0.5 text-[0.9375rem] font-semibold transition-colors"
+      [class]="
+        tab() === 'upload' ? 'bg-brand-blue text-white' : 'text-ink-soft hover:text-brand-blue'
+      "
       [attr.aria-selected]="tab() === 'upload'"
       [disabled]="!!task()"
       (click)="tab.set('upload')"
@@ -25,8 +27,10 @@
     <button
       type="button"
       role="tab"
-      class="cursor-pointer rounded-full px-4 py-1.5 font-medium transition"
-      [class]="tab() === 'trim' ? 'bg-white shadow-sm' : 'text-gray-600 hover:text-black'"
+      class="h-9 cursor-pointer rounded-lg px-3.5 pt-0.5 text-[0.9375rem] font-semibold transition-colors"
+      [class]="
+        tab() === 'trim' ? 'bg-brand-blue text-white' : 'text-ink-soft hover:text-brand-blue'
+      "
       [attr.aria-selected]="tab() === 'trim'"
       [disabled]="!!task()"
       (click)="tab.set('trim')"
@@ -40,7 +44,7 @@
       <app-file-drop
         [accept]="accept"
         title="Arrastra el clip de esta pregunta o haz clic para elegirlo"
-        hint="MP4, WebM o MOV · máximo 500 MB"
+        hint="MP4, WebM o MOV, de hasta 500 MB."
         (picked)="uploadClip($event)"
       />
     }
@@ -53,11 +57,11 @@
     />
   } @else {
     <!-- Recortador -->
-    <div class="mb-2 flex items-center justify-between gap-2 text-sm">
-      <span class="truncate text-gray-600" [title]="source()?.name">{{ source()?.name }}</span>
+    <div class="mb-2 flex items-center justify-between gap-2 text-[0.9375rem]">
+      <span class="truncate text-ink-soft" [title]="source()?.name">{{ source()?.name }}</span>
       <button
         type="button"
-        class="shrink-0 cursor-pointer font-semibold text-brand-blue hover:underline"
+        class="btn btn-quiet btn-sm shrink-0"
         [disabled]="!!task()"
         (click)="source.set(null)"
       >
@@ -68,9 +72,9 @@
     <app-video-player #player [src]="sourceUrl()!" />
 
     <!-- Línea de tiempo con el tramo seleccionado -->
-    <div class="relative mt-4 h-2 rounded-full bg-gray-200" aria-hidden="true">
+    <div class="relative mt-4 h-2 rounded-full bg-rule" aria-hidden="true">
       <div
-        class="absolute inset-y-0 rounded-full bg-brand-orange"
+        class="absolute inset-y-0 rounded-full bg-brand-blue"
         [style.left.%]="percent(start())"
         [style.width.%]="percent(segmentLength())"
       ></div>
@@ -79,60 +83,55 @@
     <div class="mt-4 grid gap-4 sm:grid-cols-2">
       <div>
         <div class="mb-1 flex items-center justify-between">
-          <label class="text-sm font-semibold" for="trim-start">Inicio</label>
-          <span class="font-mono text-sm">{{ formatTime(start()) }}</span>
+          <label class="form-label mb-0" for="trim-start">Inicio</label>
+          <span class="font-display font-semibold tabular-nums">{{ formatTime(start()) }}</span>
         </div>
         <input
           id="trim-start"
           type="range"
           step="0.1"
           min="0"
-          class="w-full accent-brand-orange"
+          class="w-full accent-brand-blue"
           [max]="duration()"
           [value]="start()"
           (input)="setStart(+$any($event.target).value)"
         />
-        <button
-          type="button"
-          class="mt-1 cursor-pointer text-sm font-medium text-brand-blue hover:underline"
-          (click)="markStart()"
-        >
+        <button type="button" class="btn btn-quiet btn-sm mt-1" (click)="markStart()">
           Usar posición actual
         </button>
       </div>
       <div>
         <div class="mb-1 flex items-center justify-between">
-          <label class="text-sm font-semibold" for="trim-end">Fin</label>
-          <span class="font-mono text-sm">{{ formatTime(end()) }}</span>
+          <label class="form-label mb-0" for="trim-end">Fin</label>
+          <span class="font-display font-semibold tabular-nums">{{ formatTime(end()) }}</span>
         </div>
         <input
           id="trim-end"
           type="range"
           step="0.1"
           min="0"
-          class="w-full accent-brand-orange"
+          class="w-full accent-brand-blue"
           [max]="duration()"
           [value]="end()"
           (input)="setEnd(+$any($event.target).value)"
         />
-        <button
-          type="button"
-          class="mt-1 cursor-pointer text-sm font-medium text-brand-blue hover:underline"
-          (click)="markEnd()"
-        >
+        <button type="button" class="btn btn-quiet btn-sm mt-1" (click)="markEnd()">
           Usar posición actual
         </button>
       </div>
     </div>
 
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-      <span class="text-sm text-gray-600">
-        Tramo: <strong class="font-mono">{{ formatTime(segmentLength()) }}</strong>
+      <span class="text-[0.9375rem] text-ink-soft">
+        Tramo:
+        <strong class="font-display text-ink tabular-nums">{{
+          formatTime(segmentLength())
+        }}</strong>
       </span>
       <div class="flex gap-2">
         <button
           type="button"
-          class="btn btn-outline btn-sm"
+          class="btn btn-secondary btn-sm"
           [disabled]="!segmentValid() || !!task()"
           (click)="previewSegment()"
         >
@@ -140,7 +139,7 @@
         </button>
         <button
           type="button"
-          class="btn btn-orange btn-sm"
+          class="btn btn-primary btn-sm"
           [disabled]="!segmentValid() || !!task()"
           (click)="trimAndUse()"
         >
@@ -153,10 +152,10 @@
 
 @if (task()) {
   <div class="mt-4" role="status">
-    <p class="mb-1 text-sm text-gray-600">{{ taskLabel() }}</p>
-    <div class="h-2 overflow-hidden rounded-full bg-gray-200">
+    <p class="mb-1 text-[0.9375rem] text-ink-soft">{{ taskLabel() }}</p>
+    <div class="h-2 overflow-hidden rounded-full bg-rule">
       <div
-        class="h-full bg-brand-orange transition-all"
+        class="h-full bg-brand-blue transition-all"
         [class.animate-pulse]="taskProgress() === 0"
         [style.width.%]="taskProgress() === 0 ? 100 : taskProgress() * 100"
       ></div>
@@ -164,5 +163,5 @@
   </div>
 }
 @if (error(); as message) {
-  <p class="mt-3 text-sm font-medium text-red-600" role="alert">{{ message }}</p>
+  <p class="field-error mt-3" role="alert">{{ message }}</p>
 }

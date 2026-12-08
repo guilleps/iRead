@@ -1,5 +1,4 @@
 import { Component, inject, input, linkedSignal, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { errorMessage } from '../../../../core/api/api-error';
 import { URLS } from '../../../../core/routing/app-paths';
 import { Page } from '../../../../shared/components/page/page';
@@ -9,7 +8,7 @@ import { StoriesStore } from '../../data/stories.store';
 /** Resultados de la sesión para el docente (antes body-finalizado). */
 @Component({
   selector: 'app-session-results',
-  imports: [RouterLink, Page],
+  imports: [Page],
   templateUrl: './session-results.html',
   host: { class: 'flex flex-1 flex-col' },
 })

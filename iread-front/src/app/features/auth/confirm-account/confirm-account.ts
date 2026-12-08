@@ -29,26 +29,23 @@ const HEADINGS: Record<Step, string> = {
     <app-card-page [heading]="heading()" [backLink]="urls.auth.login">
       @switch (step()) {
         @case ('confirming') {
-          <p class="text-xl text-gray-600" role="status">Confirmando tu cuenta…</p>
+          <p class="text-lg text-ink-soft" role="status">Confirmando tu cuenta…</p>
         }
         @case ('confirmed') {
-          <p class="text-xl leading-relaxed text-gray-600">
+          <p class="text-lg leading-relaxed text-ink-soft">
             ¡Listo, {{ account.firstName() }}! Tu cuenta está activa.
           </p>
-          <a [routerLink]="urls.teacher.dashboard" class="btn btn-black btn-block mt-8"
+          <a [routerLink]="urls.teacher.dashboard" class="btn btn-primary btn-lg btn-block mt-8"
             >Empezar a crear</a
           >
         }
         @default {
           @if (step() === 'failed') {
-            <p
-              class="rounded-2xl bg-red-50 px-4 py-3 text-left text-sm font-medium text-red-700"
-              role="alert"
-            >
+            <p class="notice-bad" role="alert">
               {{ error() }}
             </p>
           }
-          <p class="mt-6 text-lg leading-relaxed text-gray-600">
+          <p class="mt-6 text-lg leading-relaxed text-ink-soft">
             Ingresa tu correo y te enviaremos un nuevo enlace de confirmación.
           </p>
           <form
@@ -65,11 +62,11 @@ const HEADINGS: Record<Step, string> = {
               [control]="form.controls.email"
             />
             @if (resendMessage(); as message) {
-              <p class="rounded-2xl bg-gray-50 px-4 py-3 text-sm text-gray-700" role="status">
+              <p class="rounded-xl bg-desk px-4 py-3 text-[0.9375rem] text-ink" role="status">
                 {{ message }}
               </p>
             }
-            <button type="submit" class="btn btn-black btn-block" [disabled]="sending()">
+            <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="sending()">
               {{ sending() ? 'Enviando…' : 'Enviar enlace' }}
             </button>
           </form>

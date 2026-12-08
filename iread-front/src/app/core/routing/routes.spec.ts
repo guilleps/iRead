@@ -125,13 +125,13 @@ describe('Rutas de la app', () => {
     const activeLink = () => header().querySelector('a[aria-current="page"]')?.textContent?.trim();
 
     await harness.navigateByUrl(URLS.teacher.dashboard);
-    expect(header().textContent).toContain('Mis Historias');
+    expect(header().textContent).toContain('Mis historias');
     expect(header().querySelector('app-account-menu')).not.toBeNull();
     expect(activeLink()).toBe('Crea');
 
     // Crear historia: misma navegación + avatar, y "Crea" sigue activo
     await harness.navigateByUrl(URLS.teacher.newStory);
-    expect(header().textContent).toContain('Mis Historias');
+    expect(header().textContent).toContain('Mis historias');
     expect(header().querySelector('app-account-menu')).not.toBeNull();
     expect(activeLink()).toBe('Crea');
   });
@@ -167,7 +167,7 @@ describe('Rutas de la app', () => {
     expect(root().textContent).toContain('Disponible hasta');
     expect(root().textContent).toContain('0 estudiantes ingresaron');
 
-    (root().querySelector('button.btn-orange') as HTMLButtonElement).click();
+    buttonByText('Terminar y ver resultados')!.click();
     await settle();
     expect(url()).toBe(URLS.teacher.sessionLoading(story.id));
     expect(backend.findStory(story.id)!.open).toBe(false);
@@ -196,7 +196,7 @@ describe('Rutas de la app', () => {
     expect(text).toContain('Luis');
     expect(text).toContain('10/20');
     expect(text).toContain('1 de 2 correctas');
-    expect(text).toContain('Palabra: bosque, Consultas: 2');
+    expect(text).toContain('bosque, 2 veces');
   });
 
   it('una historia inexistente redirige al listado', async () => {
@@ -217,7 +217,7 @@ describe('Rutas de la app', () => {
     await harness.navigateByUrl(URLS.student.waitingRoom);
     await settle();
     expect(url()).toBe(URLS.student.waitingRoom);
-    expect(root().textContent).toContain('Esperando a que el docente inicie la historia');
+    expect(root().textContent).toContain('Espera a que tu docente empiece la historia');
     // Sin participación todavía, la historia no se puede abrir directamente
     await harness.navigateByUrl(URLS.student.quiz);
     expect(url()).toBe(URLS.student.waitingRoom);
@@ -475,7 +475,7 @@ describe('Rutas de la app', () => {
   describe('aviso de avance sin guardar al crear una historia', () => {
     const typeTitle = (value: string) => {
       const input = root().querySelector(
-        'input[placeholder="Ingresa un título creativo"]',
+        'input[placeholder="Ej.: Risitos de Oro en el bosque"]',
       ) as HTMLInputElement;
       input.value = value;
       input.dispatchEvent(new Event('input'));
@@ -511,7 +511,7 @@ describe('Rutas de la app', () => {
       signIn();
       await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
       expect(root().textContent).toContain('Crea tu historia');
-      expect(root().textContent).toContain('Pregunta 1:');
+      expect(root().textContent).toMatch(/Pregunta 1 de \d/);
 
       // Guardar sin datos: no sale y marca los campos
       buttonByText('Guardar')!.click();
@@ -770,7 +770,9 @@ describe('Rutas de la app', () => {
     const optionInputs = () => root().querySelectorAll('input[id^="option-"]');
     const addAnswer = () => buttonByText('Respuesta');
     const removeAnswer = (n: number) =>
-      root().querySelector(`button[aria-label="Quitar respuesta R${n}"]`) as HTMLButtonElement;
+      root().querySelector(
+        `button[aria-label="Quitar respuesta ${'ABCDEFGHIJ'[n - 1]}"]`,
+      ) as HTMLButtonElement;
 
     it('permite entre 2 y 10 respuestas por pregunta', async () => {
       signIn();
@@ -798,7 +800,7 @@ describe('Rutas de la app', () => {
       const radios = () =>
         [...root().querySelectorAll('input[type="radio"][name^="correct-"]')] as HTMLInputElement[];
 
-      radios()[2].click(); // R3 correcta
+      radios()[2].click(); // C correcta
       await harness.fixture.whenStable();
       removeAnswer(3).click();
       await harness.fixture.whenStable();
@@ -873,7 +875,7 @@ describe('Rutas de la app', () => {
 
       await harness.navigateByUrl(URLS.teacher.editStory(story.id));
       await settle();
-      type('input[placeholder="Ingresa un título creativo"]', 'Historia editada');
+      type('input[placeholder="Ej.: Risitos de Oro en el bosque"]', 'Historia editada');
       buttonByText('Guardar')!.click();
       await harness.fixture.whenStable();
       buttonByText('Guardar historia')!.click(); // ya tiene portada
@@ -908,7 +910,7 @@ describe('Rutas de la app', () => {
       const uploaded = backend.media.at(-1)!;
       expect(root().querySelector('app-image-slot img')?.getAttribute('src')).toBe(uploaded.url);
 
-      type('input[placeholder="Ingresa un título creativo"]', 'Con imagen');
+      type('input[placeholder="Ej.: Risitos de Oro en el bosque"]', 'Con imagen');
       await fillQuestions(2);
       buttonByText('Guardar')!.click();
       await harness.fixture.whenStable();

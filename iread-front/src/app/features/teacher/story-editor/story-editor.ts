@@ -20,6 +20,7 @@ import { ApiError, errorMessage } from '../../../core/api/api-error';
 import { MediaUpload } from '../../../core/media/media-upload.service';
 import { URLS } from '../../../core/routing/app-paths';
 import { ActionButton } from '../../../shared/components/action-button/action-button';
+import { tileColor } from '../../../shared/components/code-tiles/code-tiles';
 import { ConfirmService } from '../../../shared/components/confirm-dialog/confirm.service';
 import { Dialog } from '../../../shared/components/dialog/dialog';
 import { FormField } from '../../../shared/components/form-field/form-field';
@@ -98,6 +99,9 @@ const isComplete = (q: QuizQuestion) =>
 })
 export class StoryEditor implements HasPendingChanges, OnInit {
   protected readonly urls = URLS;
+  /** Misma letra y color con que el estudiante verá cada respuesta. */
+  protected readonly letters = 'ABCDEFGHIJ';
+  protected readonly tileColor = tileColor;
 
   /** Tipo de historia nueva (de `data.mode` de la ruta). */
   readonly routeMode = input<StoryMode | undefined>(undefined, { alias: 'mode' });
