@@ -18,6 +18,11 @@ export interface HeaderConfig {
   cta?: NavLink;
   /** Muestra el avatar del docente con su menú (requiere sesión). */
   showAccount?: boolean;
+  /**
+   * Pantallas del estudiante: el header no tiene fondo propio y flota sobre el campo
+   * de color de la página (la página deja espacio arriba con `pt-24`).
+   */
+  kid?: boolean;
 }
 
 export const PUBLIC_LINKS: NavLink[] = [
@@ -35,7 +40,7 @@ export const TEACHER_LINKS: NavLink[] = [
     isActive: (url) => isUnder(url, URLS.teacher.dashboard) || isUnder(url, URLS.teacher.newStory),
   },
   {
-    label: 'Mis Historias',
+    label: 'Mis historias',
     link: URLS.teacher.stories,
     // Incluye el listado y las sesiones de cada historia, pero no la creación
     isActive: (url) => isUnder(url, URLS.teacher.stories) && !isUnder(url, URLS.teacher.newStory),

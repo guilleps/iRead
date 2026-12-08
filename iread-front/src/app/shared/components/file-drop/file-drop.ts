@@ -6,18 +6,18 @@ import { Component, input, output, signal } from '@angular/core';
   host: { class: 'block' },
   template: `
     <label
-      class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition"
+      class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-brand-blue"
       [class]="
         dragging()
-          ? 'border-brand-orange bg-brand-orange/5'
-          : 'border-gray-300 bg-gray-50 hover:border-gray-400 hover:bg-gray-100'
+          ? 'border-brand-blue bg-brand-sky-soft'
+          : 'border-rule bg-desk/60 hover:border-brand-blue/60 hover:bg-brand-sky-soft/60'
       "
       (dragover)="$event.preventDefault(); dragging.set(true)"
       (dragleave)="dragging.set(false)"
       (drop)="onDrop($event)"
     >
       <svg
-        class="size-10 text-gray-400"
+        class="size-10 text-brand-blue/70"
         fill="none"
         viewBox="0 0 24 24"
         stroke-width="1.5"
@@ -30,8 +30,8 @@ import { Component, input, output, signal } from '@angular/core';
           d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
         />
       </svg>
-      <span class="font-semibold text-gray-800">{{ title() }}</span>
-      <span class="text-sm text-gray-500">{{ hint() }}</span>
+      <span class="font-display font-semibold text-ink">{{ title() }}</span>
+      <span class="text-[0.9375rem] text-ink-soft">{{ hint() }}</span>
       <input type="file" class="sr-only" [accept]="accept()" (change)="onSelect($event)" />
     </label>
   `,

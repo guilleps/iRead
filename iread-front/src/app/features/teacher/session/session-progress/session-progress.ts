@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { errorMessage } from '../../../../core/api/api-error';
 import { URLS } from '../../../../core/routing/app-paths';
 import { IreadLoader } from '../../../../shared/components/iread-loader/iread-loader';
+import { CodeTiles } from '../../../../shared/components/code-tiles/code-tiles';
 import { Page } from '../../../../shared/components/page/page';
 import { Story, StoryResults } from '../../../../shared/models/story.model';
 import { formatAccessCode } from '../../../../shared/utils/access-code';
@@ -17,55 +18,109 @@ const PROGRESS_REFRESH_MS = 5000;
 /** Historia en curso (antes body-progreso). */
 @Component({
   selector: 'app-session-progress',
-  imports: [DatePipe, Page, IreadLoader],
+  imports: [DatePipe, Page, IreadLoader, CodeTiles],
   host: { class: 'flex flex-1 flex-col' },
   template: `
-    <app-page tone="light">
-      <h1 class="page-title mt-12 mb-8">La historia ha comenzado</h1>
-      <h3 class="mb-4 text-2xl font-bold">TÍTULO: {{ story().title }}</h3>
-      @if (code(); as value) {
-        <p class="mb-10 text-lg">
-          Código de acceso:
-          <span
-            class="ml-1 rounded-full bg-white px-4 py-1 text-2xl font-bold tracking-[0.2em] tabular-nums shadow-sm"
-            >{{ value }}</span
+    <app-page>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="min-w-0">
+          <span class="chip bg-brand-green text-ink">
+            <span class="size-2 rounded-full bg-ok" aria-hidden="true"></span>
+            En curso
+          </span>
+          <h1
+            class="mt-2 text-[2.25rem] leading-tight font-extrabold text-brand-blue sm:text-[2.75rem]"
           >
-        </p>
-      }
-
-      <app-iread-loader label="Historia en curso" />
-
-      @if (progress(); as p) {
-        <p class="mt-8 text-xl" role="status">
-          <strong>{{ p.totalStudents }}</strong>
-          {{ p.totalStudents === 1 ? 'estudiante ingresó' : 'estudiantes ingresaron' }} ·
-          <strong>{{ p.finishedStudents }}</strong>
-          {{ p.finishedStudents === 1 ? 'terminó' : 'terminaron' }}
-        </p>
-      }
-
-      @if (story().closesAt; as closes) {
-        <p class="mt-6 rounded-full bg-white px-5 py-2 text-lg shadow-sm ring-1 ring-black/5">
-          @if (remaining() > 0) {
-            Disponible hasta el <strong>{{ closes | date: 'dd/MM HH:mm' }}</strong> · quedan
-            <strong>{{ remainingText() }}</strong>
-          } @else {
-            <strong class="text-red-600">El plazo de la historia terminó</strong>
-          }
-        </p>
-      }
-
+            {{ story().title }}
+          </h1>
+        </div>
+        <button
+          type="button"
+          class="btn btn-primary btn-lg"
+          [disabled]="closing()"
+          (click)="finish()"
+        >
+          {{ closing() ? 'Cerrando…' : 'Terminar y ver resultados' }}
+        </button>
+      </div>
       @if (error(); as message) {
-        <p class="mt-6 text-sm font-medium text-red-600" role="alert">{{ message }}</p>
+        <p class="notice-bad mt-4" role="alert">{{ message }}</p>
       }
-      <button
-        type="button"
-        class="btn btn-orange mt-10 w-72 px-4 text-xl"
-        [disabled]="closing()"
-        (click)="finish()"
-      >
-        {{ closing() ? 'Cerrando…' : 'Terminar y ver resultados' }}
-      </button>
+
+      <div class="mt-7 grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start">
+        <!-- Avance de la clase -->
+        <section class="sheet p-6 sm:p-8" aria-labelledby="progress-title">
+          <h2 id="progress-title" class="sr-only">Avance de la clase</h2>
+          @if (progress(); as p) {
+            <p class="flex flex-wrap items-baseline gap-x-3 font-display" role="status">
+              <span class="text-[4rem] leading-none font-extrabold text-ink tabular-nums">{{
+                p.finishedStudents
+              }}</span>
+              <span class="text-2xl font-semibold text-ink-soft">
+                de {{ p.totalStudents }}
+                {{ p.finishedStudents === 1 ? 'terminó' : 'terminaron' }}
+              </span>
+            </p>
+            <p class="mt-1 text-lg text-ink-soft">
+              {{ p.totalStudents }}
+              {{ p.totalStudents === 1 ? 'estudiante ingresó' : 'estudiantes ingresaron' }}
+              a la historia.
+            </p>
+
+            @if (p.students.length) {
+              <ul class="mt-6 grid gap-2 sm:grid-cols-2">
+                @for (student of p.students; track student.attemptId) {
+                  <li
+                    class="flex items-center justify-between gap-3 rounded-lg py-2 pr-2 pl-3"
+                    [class]="student.finished ? 'bg-ok-soft' : 'bg-desk'"
+                  >
+                    <span class="truncate font-display font-semibold text-ink">
+                      {{ student.studentName }}
+                    </span>
+                    <span
+                      class="chip shrink-0"
+                      [class]="
+                        student.finished ? 'bg-brand-green text-ink' : 'bg-paper text-ink-soft'
+                      "
+                    >
+                      {{ student.finished ? 'Terminó' : 'Respondiendo' }}
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+          } @else {
+            <app-iread-loader class="mx-auto w-56" label="Historia en curso" />
+          }
+        </section>
+
+        <div class="space-y-5">
+          @if (code(); as value) {
+            <section class="sheet p-5 sm:p-6" aria-labelledby="late-code-title">
+              <h2 id="late-code-title" class="mb-3 text-lg font-bold text-ink">
+                Código para quien llegue tarde
+              </h2>
+              <app-code-tiles align="start" [code]="value" />
+            </section>
+          }
+
+          @if (story().closesAt; as closes) {
+            <section class="sheet p-5 sm:p-6">
+              @if (remaining() > 0) {
+                <p class="text-lg text-ink">
+                  Disponible hasta el
+                  <strong class="font-bold">{{ closes | date: "dd/MM 'a las' HH:mm" }}</strong>
+                </p>
+                <p class="mt-1 font-display text-2xl font-bold text-brand-blue">
+                  Quedan {{ remainingText() }}
+                </p>
+              } @else {
+                <p class="text-lg font-bold text-bad">El plazo de la historia terminó</p>
+              }
+            </section>
+          }
+        </div>
+      </div>
     </app-page>
   `,
 })

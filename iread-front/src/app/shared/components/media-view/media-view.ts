@@ -15,12 +15,12 @@ import { VideoPlayer } from '../video-player/video-player';
         <img
           [src]="media.url"
           [alt]="alt()"
-          class="aspect-video w-full rounded-xl bg-white object-contain"
+          class="aspect-video w-full rounded-xl bg-desk object-contain"
         />
       }
     } @else {
       <div
-        class="grid aspect-video w-full place-items-center rounded-xl bg-gray-100 text-sm text-gray-400"
+        class="grid aspect-video w-full place-items-center rounded-xl bg-desk text-[0.9375rem] text-ink-soft"
       >
         Sin imagen ni video
       </div>

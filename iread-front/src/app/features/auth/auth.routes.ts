@@ -33,7 +33,7 @@ export default [
         data: withHeader({
           links: PUBLIC_LINKS,
           hint: '¿Ya tienes una cuenta?',
-          cta: { label: 'Inicia Sesión', link: URLS.auth.login },
+          cta: { label: 'Inicia sesión', link: URLS.auth.login },
         }),
         loadComponent: () => import('./register/register').then((m) => m.Register),
       },

@@ -3,9 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { errorMessage, hasStatus } from '../../../core/api/api-error';
 import { URLS } from '../../../core/routing/app-paths';
-import { CardPage } from '../../../shared/components/card-page/card-page';
+import { BackButton } from '../../../shared/components/back-button/back-button';
+import { CodeInput } from '../../../shared/components/code-tiles/code-tiles';
 import { ACCESS_CODE_LENGTH } from '../../../shared/models/story.model';
-import { isAccessCode } from '../../../shared/utils/access-code';
+import { formatAccessCode, isAccessCode } from '../../../shared/utils/access-code';
 import { createCooldown } from '../../../shared/utils/cooldown';
 import { StudentSession } from '../student-session';
 
@@ -20,7 +21,7 @@ const MAX_NAME = 60;
  */
 @Component({
   selector: 'app-student-access',
-  imports: [FormsModule, CardPage],
+  imports: [FormsModule, BackButton, CodeInput],
   templateUrl: './student-access.html',
   host: { class: 'flex flex-1 flex-col' },
 })
@@ -41,8 +42,10 @@ export class StudentAccess implements OnInit {
   protected readonly joining = signal(false);
   protected readonly codeError = signal<string | null>(null);
   protected readonly nameError = signal<string | null>(null);
-  /** Título de la historia validada (se muestra en el paso 2). */
+  /** Título y portada de la historia validada (se muestran en el paso 2). */
   protected readonly storyTitle = signal<string | null>(null);
+  protected readonly storyCover = signal<string | null>(null);
+  protected readonly formattedCode = computed(() => formatAccessCode(this.code()));
   /**
    * Tras muchos códigos incorrectos el backend responde 429: se espera lo que indique
    * Retry-After antes de dejar reintentar (y al terminar se quita el aviso).
@@ -68,6 +71,7 @@ export class StudentAccess implements OnInit {
       // 404: el código no existe · 410: la historia ya cerró.
       const access = await this.session.checkCode(this.code());
       this.storyTitle.set(access.title);
+      this.storyCover.set(access.coverUrl);
       this.step.set(2);
     } catch (error) {
       this.codeError.set(

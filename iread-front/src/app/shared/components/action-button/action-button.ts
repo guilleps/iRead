@@ -3,11 +3,11 @@ import { Component, input } from '@angular/core';
 export type ButtonAction = 'add' | 'remove';
 
 const BASE =
-  'group inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-semibold transition focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-95 disabled:pointer-events-none disabled:opacity-40';
+  'group inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg pt-0.5 font-display font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40';
 
 const TONES: Record<ButtonAction, string> = {
-  add: 'bg-brand-orange/10 text-brand-orange hover:bg-brand-orange hover:text-white hover:shadow-sm focus-visible:ring-brand-orange',
-  remove: 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-600 focus-visible:ring-red-400',
+  add: 'bg-brand-blue/8 text-brand-blue hover:bg-brand-blue hover:text-white',
+  remove: 'bg-desk text-ink-soft hover:bg-bad-soft hover:text-bad',
 };
 
 /**

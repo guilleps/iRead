@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { PUBLIC_LINKS, withHeader } from './core/layout/header/nav-links';
 import { Layout } from './core/layout/layout';
-import { PATHS } from './core/routing/app-paths';
+import { PATHS, URLS } from './core/routing/app-paths';
 
 /**
  * Rutas raíz: solo delegan a cada feature (lazy loading).
@@ -11,7 +11,17 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
+    component: Layout,
+    data: withHeader({
+      links: PUBLIC_LINKS,
+      cta: { label: 'Iniciar sesión', link: URLS.auth.login },
+    }),
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
+      },
+    ],
   },
   {
     path: PATHS.auth.root,

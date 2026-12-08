@@ -19,13 +19,13 @@ let nextId = 0;
     <label class="form-label" [for]="id">
       {{ label() }}
       @if (required()) {
-        <span class="text-red-600">*</span>
+        <span class="text-bad" aria-hidden="true">*</span>
       }
     </label>
     <div class="relative">
       <input
-        class="input-pill"
-        [class.pr-14]="type() === 'password'"
+        class="input"
+        [class.pr-12]="type() === 'password'"
         [id]="id"
         [type]="type() === 'password' && revealed() ? 'text' : type()"
         [formControl]="control()"
@@ -37,7 +37,7 @@ let nextId = 0;
       @if (type() === 'password') {
         <button
           type="button"
-          class="absolute top-1/2 right-3 mt-0.75 -translate-y-1/2 cursor-pointer rounded-full p-1.5 text-gray-500 transition hover:text-gray-800"
+          class="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-ink-soft transition-colors hover:bg-desk hover:text-brand-blue"
           [attr.aria-label]="revealed() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
           (click)="revealed.update((v) => !v)"
         >
@@ -71,7 +71,7 @@ let nextId = 0;
       }
     </div>
     @if (error(); as message) {
-      <p [id]="id + '-error'" class="mt-1.5 pl-4 text-sm font-medium text-red-600">{{ message }}</p>
+      <p [id]="id + '-error'" class="field-error">{{ message }}</p>
     }
   `,
 })

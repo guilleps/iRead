@@ -12,11 +12,11 @@ import { ConfirmService } from './confirm.service';
       [title]="confirm.request()?.title ?? ''"
       (closed)="confirm.respond(false)"
     >
-      <p class="text-gray-600">{{ confirm.request()?.message }}</p>
+      <p class="text-ink-soft">{{ confirm.request()?.message }}</p>
       <button
         dialog-actions
         type="button"
-        class="btn btn-outline btn-sm"
+        class="btn btn-secondary"
         (click)="confirm.respond(false)"
       >
         {{ confirm.request()?.cancelLabel ?? 'Cancelar' }}
@@ -24,12 +24,8 @@ import { ConfirmService } from './confirm.service';
       <button
         dialog-actions
         type="button"
-        class="btn btn-sm text-white"
-        [class]="
-          confirm.request()?.danger
-            ? 'bg-red-600 hover:bg-red-700'
-            : 'bg-black hover:bg-neutral-800'
-        "
+        class="btn"
+        [class]="confirm.request()?.danger ? 'btn-danger' : 'btn-primary'"
         (click)="confirm.respond(true)"
       >
         {{ confirm.request()?.confirmLabel ?? 'Aceptar' }}

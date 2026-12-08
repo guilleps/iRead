@@ -1,108 +1,242 @@
 @import 'tailwindcss';
 
 /* ------------------------------------------------------------------
- * Tokens de marca iRead (generan utilidades: bg-brand-blue, text-brand-orange, ...)
+ * Tokens de iRead (generan utilidades: bg-brand-sky, text-ink, border-rule, ...)
+ *
+ * Dos registros de la misma marca:
+ * - Docente ("cuaderno"): hojas blancas sobre el pupitre, tinta azul, color solo como información.
+ * - Estudiante ("cartulina"): campos de color plano del logo, botones con canto, letra grande.
  * ------------------------------------------------------------------ */
 @theme {
-  --font-sans: 'League Spartan', Roboto, Arial, sans-serif;
+  /* League Spartan: voz de la marca (títulos, botones, números).
+     Andika: letra diseñada para quienes aprenden a leer (textos, preguntas, respuestas). */
+  --font-display: 'League Spartan', 'Trebuchet MS', Arial, sans-serif;
+  --font-read: 'Andika', Verdana, Arial, sans-serif;
+  --font-sans: var(--font-read);
 
+  /* Colores del logo (i R e a d) y su "canto" más oscuro */
   --color-brand-blue: #0049ac;
+  --color-brand-blue-deep: #00347d;
   --color-brand-orange: #fd7900;
-  --color-brand-orange-dark: #e56d00;
-  --color-brand-green: #c9e167;
-  --color-brand-green-soft: #d9e5a9;
-  --color-brand-pink: #e870a6;
+  --color-brand-orange-deep: #c25b00;
   --color-brand-sky: #91d2ee;
+  --color-brand-sky-deep: #4fa6cf;
+  --color-brand-sky-soft: #e6f4fb;
+  --color-brand-pink: #e870a6;
+  --color-brand-pink-deep: #c24a83;
   --color-brand-yellow: #fdb95c;
-  --color-surface: #eaeaea;
-  --color-surface-light: #f2f2f2;
+  --color-brand-yellow-deep: #d98f2b;
+  --color-brand-green: #c9e167;
+  --color-brand-green-deep: #93ad35;
+
+  /* Texto y superficies */
+  --color-ink: #142850;
+  --color-ink-soft: #5b6a86;
+  --color-desk: #eef2f7;
+  --color-rule: #d6deea;
+  --color-paper: #ffffff;
+
+  /* Estados */
+  --color-ok: #2b6a1f;
+  --color-ok-soft: #eaf5d6;
+  --color-bad: #b3261e;
+  --color-bad-soft: #fde8e6;
+
+  --animate-tile-pop: tile-pop 180ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  --animate-caret: caret 1s steps(1) infinite;
+  --animate-rise: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes tile-pop {
+    from {
+      transform: translateY(-6px) scale(0.9);
+    }
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-paper font-read text-[1.0625rem] leading-relaxed text-ink;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  button,
+  label,
+  legend,
+  th,
+  dt,
+  nav {
+    @apply font-display;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-brand-blue);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-brand-yellow);
+    color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 /* ------------------------------------------------------------------
  * Componentes visuales reutilizables
  * ------------------------------------------------------------------ */
 @layer components {
+  /* --- Botones del docente ------------------------------------------------ */
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center rounded-full px-10 py-4 text-xl font-semibold transition disabled:pointer-events-none disabled:opacity-50;
-  }
-
-  .btn-orange {
-    @apply bg-brand-orange text-white hover:bg-brand-orange-dark;
-  }
-
-  .btn-black {
-    @apply bg-black text-white hover:bg-neutral-800;
-  }
-
-  .btn-gray {
-    @apply bg-gray-500 text-white hover:bg-gray-600;
+    @apply inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] px-5 font-display text-[1.0625rem] leading-none font-bold whitespace-nowrap transition-colors select-none disabled:cursor-not-allowed disabled:opacity-45;
+    padding-top: 0.15em; /* League Spartan asienta alto: compensa para centrar ópticamente */
   }
 
   .btn-sm {
-    @apply rounded-md px-5 py-2 text-base;
+    @apply h-9 rounded-lg px-3.5 text-[0.9375rem];
   }
 
-  .page-title {
-    @apply text-4xl font-bold text-brand-blue md:text-5xl;
+  .btn-lg {
+    @apply h-13 px-7 text-lg;
   }
 
-  /* Título grande de bienvenida */
-  .page-title-hero {
-    @apply text-4xl font-extrabold text-brand-blue md:text-[55px];
-  }
-
-  /* Input grande centrado (código de acceso / nombre del estudiante) */
-  .input-hero {
-    @apply w-full rounded-full border-2 border-gray-200 bg-gray-50 p-4 text-center text-2xl outline-none transition placeholder:text-xl focus:border-brand-orange focus:bg-white md:text-3xl;
-  }
-
-  /* Botón principal de ancho completo dentro de una tarjeta */
   .btn-block {
-    @apply w-full py-4 shadow-md hover:-translate-y-0.5 hover:shadow-lg;
+    @apply w-full;
   }
 
-  /* Botón secundario de contorno negro (se rellena al pasar el mouse) */
-  .btn-outline {
-    @apply border-2 border-black py-3.5 text-black hover:-translate-y-0.5 hover:bg-black hover:text-white;
+  /* Acción principal del docente: tinta del logo */
+  .btn-primary {
+    @apply bg-brand-blue text-white hover:bg-brand-blue-deep;
   }
 
-  /* Botón redondo solo con ícono (acciones secundarias en tarjetas) */
+  /* Acción secundaria: hoja con borde */
+  .btn-secondary {
+    @apply border-[1.5px] border-rule bg-paper text-brand-blue hover:border-brand-blue;
+  }
+
+  /* Acción terciaria: solo texto */
+  .btn-quiet {
+    @apply px-2 text-brand-blue underline-offset-4 hover:underline;
+  }
+
+  .btn-danger {
+    @apply bg-bad text-white hover:bg-[#8f1d17];
+  }
+
+  /* --- Botones del estudiante: cartulina con canto (se hunde al presionar) -- */
+  .btn-play {
+    @apply inline-flex h-16 cursor-pointer items-center justify-center gap-3 rounded-[18px] bg-brand-orange px-10 font-display text-2xl leading-none font-extrabold text-ink transition-[transform,box-shadow] select-none hover:-translate-y-0.5 active:translate-y-1 disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-[#f3d2b3] disabled:text-ink/60 disabled:shadow-[0_5px_0_#e2b48b];
+    padding-top: 0.12em;
+    box-shadow: 0 5px 0 var(--color-brand-orange-deep);
+  }
+
+  .btn-play:hover:not(:disabled) {
+    box-shadow: 0 7px 0 var(--color-brand-orange-deep);
+  }
+
+  .btn-play:active:not(:disabled) {
+    box-shadow: 0 1px 0 var(--color-brand-orange-deep);
+  }
+
+  .btn-play-quiet {
+    @apply inline-flex h-14 cursor-pointer items-center justify-center rounded-[16px] bg-paper px-8 font-display text-xl leading-none font-bold text-ink transition-transform select-none hover:-translate-y-0.5 active:translate-y-1;
+    padding-top: 0.12em;
+    box-shadow: 0 4px 0 rgb(20 40 80 / 0.18);
+  }
+
+  /* Botón redondo solo con ícono (acciones secundarias en listas) */
   .icon-btn {
-    @apply grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-gray-600 ring-1 ring-gray-200 transition hover:bg-black hover:text-white hover:ring-black focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:outline-none;
+    @apply grid size-10 shrink-0 cursor-pointer place-items-center rounded-[10px] text-ink-soft transition-colors hover:bg-desk hover:text-brand-blue;
   }
 
   .icon-btn-danger {
-    @apply hover:bg-red-600 hover:ring-red-600;
+    @apply hover:bg-bad-soft hover:text-bad;
   }
 
-  /* Deshabilitado: se ve atenuado y no reacciona al hover (el motivo va en el title) */
-  .icon-btn:disabled {
-    @apply cursor-not-allowed bg-transparent text-gray-600 opacity-40 ring-gray-200;
+  .icon-btn:disabled,
+  .icon-btn[aria-disabled='true'] {
+    @apply cursor-not-allowed bg-transparent text-ink-soft opacity-35;
   }
 
-  /* Texto centrado entre dos líneas (ej. "o si ya tienes una") */
-  .divider-text {
-    @apply flex items-center gap-4 text-base text-gray-500 before:h-px before:flex-1 before:bg-gray-200 after:h-px after:flex-1 after:bg-gray-200 md:text-lg;
+  /* --- Superficies ---------------------------------------------------------- */
+
+  /* Hoja del docente: papel sobre el pupitre, sin sombra */
+  .sheet {
+    @apply rounded-2xl border border-rule bg-paper;
   }
 
-  /* Panel verde que agrupa los campos de un formulario */
-  .form-card {
-    @apply w-full max-w-[600px] space-y-5 rounded-3xl bg-brand-green-soft p-6 text-left sm:p-8;
+  /* Hoja del estudiante: cartulina con grosor (sombra sólida, sin desenfoque) */
+  .kid-card {
+    @apply rounded-[28px] bg-paper;
+    box-shadow: 0 10px 0 rgb(20 40 80 / 0.12);
   }
 
+  /* --- Formularios ---------------------------------------------------------- */
   .form-label {
-    @apply block text-base font-semibold text-gray-800;
+    @apply mb-1.5 block font-display text-[0.9375rem] font-semibold text-ink;
   }
 
-  .input-pill {
-    @apply mt-1.5 w-full rounded-full border-2 border-gray-200 bg-gray-50 px-5 py-3 text-base font-normal outline-none transition placeholder:text-gray-400 focus:border-gray-900 focus:bg-white;
+  .input {
+    @apply h-11 w-full rounded-[10px] border-[1.5px] border-rule bg-paper px-3.5 font-read text-[1.0625rem] text-ink transition-colors outline-none placeholder:text-ink-soft/70 hover:border-[#b9c6d9] focus:border-brand-blue focus:ring-3 focus:ring-brand-blue/15;
   }
 
-  .input-pill.ng-touched.ng-invalid {
-    @apply border-red-400;
+  textarea.input {
+    @apply h-auto py-2.5 leading-snug;
   }
 
-  .input-box {
-    @apply w-full rounded-md border border-gray-300 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-brand-orange;
+  .input.ng-touched.ng-invalid {
+    @apply border-bad;
+  }
+
+  /* Campo grande del estudiante (su nombre) */
+  .input-kid {
+    @apply h-18 w-full rounded-[18px] border-[3px] border-ink/15 bg-paper px-5 text-center font-read text-[1.75rem] text-ink transition-colors outline-none placeholder:text-[1.375rem] placeholder:text-ink-soft/60 focus:border-brand-blue;
+  }
+
+  /* Texto centrado entre dos líneas (ej. "¿Ya tienes una cuenta?") */
+  .divider-text {
+    @apply flex items-center gap-4 text-[0.9375rem] text-ink-soft before:h-px before:flex-1 before:bg-rule after:h-px after:flex-1 after:bg-rule;
+  }
+
+  /* Pastilla de estado / dato corto */
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-display text-[0.8125rem] leading-none font-semibold;
+    padding-top: 0.4em;
+  }
+
+  /* Mensajes */
+  .notice-bad {
+    @apply rounded-xl bg-bad-soft px-4 py-3 text-[0.9375rem] text-bad;
+  }
+
+  .field-error {
+    @apply mt-1.5 text-[0.9375rem] font-bold text-bad;
   }
 }

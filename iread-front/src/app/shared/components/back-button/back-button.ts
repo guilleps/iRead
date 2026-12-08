@@ -3,7 +3,7 @@ import { Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 /**
- * Botón "Volver" en forma de pastilla (chevron + texto).
+ * Botón "Volver": enlace de texto con chevron.
  * - Con `link`: es un enlace real (<a>), así funciona abrir en otra pestaña, etc.
  * - Sin `link`: es un <button> que emite `pressed` (ej. retroceder un paso).
  */
@@ -24,10 +24,10 @@ import { RouterLink } from '@angular/router';
 
     <ng-template #content>
       <svg
-        class="size-4 transition-transform group-hover:-translate-x-0.5"
+        class="size-4 -translate-y-px transition-transform group-hover:-translate-x-0.5"
         fill="none"
         viewBox="0 0 24 24"
-        stroke-width="2.5"
+        stroke-width="2.75"
         stroke="currentColor"
         aria-hidden="true"
       >
@@ -43,5 +43,5 @@ export class BackButton {
   readonly pressed = output<void>();
 
   protected readonly classes =
-    'group inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/90 py-2 pr-4 pl-3 text-sm font-semibold text-gray-700 shadow-sm ring-1 ring-black/5 backdrop-blur transition hover:text-black hover:shadow-md hover:ring-black/15 focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:outline-none';
+    'group -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 font-display text-base font-semibold text-brand-blue transition-colors hover:bg-brand-blue/8';
 }

@@ -1,242 +1,246 @@
-<section class="flex-1 bg-surface p-4 md:p-8">
-  <!-- Datos de la historia -->
-  <div
-    #detailsSection
-    class="mx-auto mb-6 max-w-7xl scroll-mt-6 rounded-xl border border-[#989898] bg-white p-6"
-  >
-    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-      <div class="flex flex-wrap items-baseline gap-3">
-        <h1 class="text-3xl font-bold text-brand-blue">
+<section class="flex-1 bg-desk px-4 pt-6 pb-12 sm:px-6 md:pt-8">
+  <div class="mx-auto max-w-6xl">
+    <!-- Datos de la historia -->
+    <div #detailsSection class="scroll-mt-6">
+      <div class="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 class="text-[2.25rem] leading-tight font-extrabold text-brand-blue sm:text-[2.5rem]">
           {{ isEdit() ? 'Editar historia' : 'Crea tu historia' }}
         </h1>
-        <span
-          class="rounded-full bg-brand-orange/10 px-3 py-1 text-sm font-semibold text-brand-orange"
-        >
+        <span class="chip" [class]="mode() === 'videos' ? 'bg-brand-pink' : 'bg-brand-sky'">
           {{ mode() === 'videos' ? 'Con videos' : 'Con imágenes' }}
         </span>
         @if (!isEdit()) {
-          <a
-            [routerLink]="urls.teacher.newStory"
-            class="text-sm font-medium text-brand-blue hover:underline"
-            >Cambiar tipo</a
-          >
+          <a [routerLink]="urls.teacher.newStory" class="btn btn-quiet btn-sm">Cambiar tipo</a>
         }
       </div>
-      <p class="text-sm text-gray-500">El código de acceso se genera al iniciar la historia.</p>
+      <div class="sheet p-5 sm:p-6">
+        <app-form-field
+          label="Título de la historia"
+          placeholder="Ej.: Risitos de Oro en el bosque"
+          [control]="details.controls.title"
+        />
+        <p class="mt-2 text-[0.9375rem] text-ink-soft">
+          El código para tus estudiantes se genera cuando inicias la historia.
+        </p>
+      </div>
     </div>
-    <app-form-field
-      label="Título"
-      placeholder="Ingresa un título creativo"
-      [control]="details.controls.title"
-    />
-  </div>
 
-  <!-- Editor de la historia -->
-  <div class="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[3fr_2fr]">
-    <!-- Imagen o video de la pregunta actual -->
-    <div class="rounded-xl border border-[#989898] bg-white p-4 lg:p-6">
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 class="font-semibold">
+    <!-- Navegación entre preguntas (el punto indica que ya tiene su imagen o video) -->
+    <nav class="mt-8 mb-4 flex flex-wrap items-center gap-2" aria-label="Preguntas">
+      @for (question of questions(); track $index; let i = $index) {
+        <button
+          type="button"
+          class="relative grid size-10 cursor-pointer place-items-center rounded-[10px] pt-0.5 font-display text-base font-bold transition-colors"
+          [class]="
+            page() === i + 1
+              ? 'bg-brand-blue text-white'
+              : 'border-[1.5px] border-rule bg-paper text-ink-soft hover:border-brand-blue hover:text-brand-blue'
+          "
+          [attr.aria-current]="page() === i + 1 ? 'step' : null"
+          [attr.aria-label]="
+            'Pregunta ' + (i + 1) + (question.media ? ' (con ' + mediaLabel() + ')' : '')
+          "
+          [disabled]="mediaBusy()"
+          (click)="page.set(i + 1)"
+        >
+          {{ i + 1 }}
+          @if (question.media) {
+            <span
+              class="absolute -top-1 -right-1 size-3 rounded-full bg-brand-green ring-2 ring-desk"
+            ></span>
+          }
+        </button>
+      }
+      @if (total() < maxQuestions) {
+        <button
+          appActionButton="add"
+          class="h-10 px-3.5"
+          aria-label="Agregar pregunta"
+          [disabled]="mediaBusy()"
+          (click)="addQuestion()"
+        >
+          Pregunta
+        </button>
+      }
+    </nav>
+
+    <!-- Editor de la pregunta actual -->
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start">
+      <!-- Imagen o video de la pregunta actual -->
+      <div class="sheet p-4 sm:p-5">
+        <h2 class="mb-3 text-lg font-bold text-ink">
           {{ mode() === 'videos' ? 'Video' : 'Imagen' }}
         </h2>
-        <!-- Navegación entre preguntas (el punto indica que ya tiene medio) -->
-        <nav class="flex flex-wrap gap-1.5" aria-label="Preguntas">
-          @for (question of questions(); track $index; let i = $index) {
-            <button
-              type="button"
-              class="relative grid size-8 cursor-pointer place-items-center rounded-full text-sm font-semibold transition"
-              [class]="
-                page() === i + 1
-                  ? 'bg-black text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              "
-              [attr.aria-current]="page() === i + 1 ? 'step' : null"
-              [attr.aria-label]="
-                'Pregunta ' + (i + 1) + (question.media ? ' (con ' + mediaLabel() + ')' : '')
-              "
-              [disabled]="mediaBusy()"
-              (click)="page.set(i + 1)"
-            >
-              {{ i + 1 }}
-              @if (question.media) {
-                <span
-                  class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-green-500 ring-2 ring-white"
-                ></span>
-              }
-            </button>
-          }
-          @if (total() < maxQuestions) {
-            <button
-              appActionButton="add"
-              class="h-8 px-3 text-sm"
-              aria-label="Agregar pregunta"
-              [disabled]="mediaBusy()"
-              (click)="addQuestion()"
-            >
-              Pregunta
-            </button>
-          }
-        </nav>
+
+        @if (mode() === 'videos') {
+          <app-video-slot
+            [media]="current().media"
+            [(source)]="videoSource"
+            [(busy)]="mediaBusy"
+            (mediaChange)="setMedia($event)"
+          />
+        } @else {
+          <app-image-slot
+            [media]="current().media"
+            [(busy)]="mediaBusy"
+            (mediaChange)="setMedia($event)"
+          />
+        }
       </div>
 
-      @if (mode() === 'videos') {
-        <app-video-slot
-          [media]="current().media"
-          [(source)]="videoSource"
-          [(busy)]="mediaBusy"
-          (mediaChange)="setMedia($event)"
-        />
-      } @else {
-        <app-image-slot
-          [media]="current().media"
-          [(busy)]="mediaBusy"
-          (mediaChange)="setMedia($event)"
-        />
-      }
-    </div>
-
-    <!-- Formulario de la pregunta actual -->
-    <div class="flex flex-col rounded-xl border border-[#989898] bg-white p-6">
-      <div class="mx-auto w-full max-w-[450px] flex-1">
+      <!-- Pregunta y respuestas -->
+      <div class="sheet flex flex-col p-5 sm:p-6">
         <div class="mb-4 flex items-center justify-between gap-3">
-          <h2 class="text-2xl font-bold">FORMULARIO:</h2>
-          <div class="flex items-center gap-3">
-            <span class="text-sm text-gray-500">{{ page() }} de {{ total() }}</span>
-            <button
-              type="button"
-              class="icon-btn icon-btn-danger"
-              [attr.aria-label]="'Eliminar pregunta ' + page()"
-              [title]="
-                total() <= minQuestions
-                  ? 'La historia debe tener al menos ' + minQuestions + ' preguntas'
-                  : 'Eliminar pregunta ' + page()
-              "
-              [disabled]="total() <= minQuestions || mediaBusy()"
-              (click)="removeQuestion()"
+          <h2 class="text-[1.375rem] font-bold text-ink">
+            Pregunta {{ page() }} <span class="font-medium text-ink-soft">de {{ total() }}</span>
+          </h2>
+          <button
+            type="button"
+            class="icon-btn icon-btn-danger"
+            [attr.aria-label]="'Eliminar pregunta ' + page()"
+            [title]="
+              total() <= minQuestions
+                ? 'La historia debe tener al menos ' + minQuestions + ' preguntas'
+                : 'Eliminar pregunta ' + page()
+            "
+            [disabled]="total() <= minQuestions || mediaBusy()"
+            (click)="removeQuestion()"
+          >
+            <svg
+              class="size-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke-width="2"
+              stroke="currentColor"
+              aria-hidden="true"
             >
-              <svg
-                class="size-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke-width="2"
-                stroke="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
-                />
-              </svg>
-            </button>
-          </div>
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
+              />
+            </svg>
+          </button>
         </div>
 
-        <label class="mb-1 block font-bold" for="questionText">Pregunta {{ page() }}:</label>
+        <label class="form-label" for="questionText">¿Qué les preguntarás?</label>
         <textarea
           id="questionText"
           rows="2"
-          class="input-box"
+          class="input"
+          placeholder="Ej.: ¿Qué encontró Risitos de Oro sobre la mesa?"
           [(ngModel)]="current().questionText"
         ></textarea>
 
-        <div
-          class="mt-4 mb-2 grid grid-cols-[auto_1fr_auto_auto] items-center gap-3 text-sm font-bold"
-        >
-          <span class="w-7"></span>
-          <span>RESPUESTAS</span>
-          <span class="mx-2">CORRECTA</span>
-          <span class="size-8"></span>
+        <div class="mt-6 mb-2 flex items-baseline justify-between gap-3">
+          <p class="form-label mb-0">Respuestas</p>
+          <p class="text-[0.9375rem] text-ink-soft">Marca la correcta</p>
         </div>
-        @for (option of current().options; track $index; let j = $index) {
-          <div class="mb-2.5 grid grid-cols-[auto_1fr_auto_auto] items-center gap-3">
-            <label class="w-7 font-bold" [for]="'option-' + j">R{{ j + 1 }}:</label>
-            <input [id]="'option-' + j" type="text" class="input-box" [(ngModel)]="option.text" />
-            <input
-              type="radio"
-              class="mx-6 size-5 cursor-pointer accent-brand-orange"
-              [name]="'correct-' + page()"
-              [checked]="option.correct"
-              [attr.aria-label]="'Marcar R' + (j + 1) + ' como correcta'"
-              (change)="setCorrect(j)"
-            />
-            <button
-              appActionButton="remove"
-              class="size-8"
-              [attr.aria-label]="'Quitar respuesta R' + (j + 1)"
-              [title]="
-                current().options.length <= minOptions
-                  ? 'Mínimo ' + minOptions + ' respuestas'
-                  : 'Quitar respuesta'
-              "
-              [disabled]="current().options.length <= minOptions"
-              (click)="removeOption(j)"
-            ></button>
-          </div>
-        }
-        <div class="mt-1 flex items-center justify-between gap-3">
+        <!-- Las mismas fichas con letra que verán los estudiantes -->
+        <div class="space-y-2">
+          @for (option of current().options; track $index; let j = $index) {
+            <div
+              class="flex items-center gap-1.5 rounded-xl border-[1.5px] p-1 transition-colors sm:gap-2.5 sm:p-1.5 sm:pr-2"
+              [class]="option.correct ? 'border-ok bg-ok-soft' : 'border-transparent'"
+            >
+              <label
+                class="grid size-9 shrink-0 place-items-center rounded-lg pt-0.5 font-display text-lg sm:size-10 font-extrabold text-ink shadow-[inset_0_-3px_0_rgb(20_40_80/0.14)]"
+                [class]="tileColor(j)"
+                [for]="'option-' + j"
+                >{{ letters[j] }}</label
+              >
+              <input
+                type="text"
+                class="input min-w-0 flex-1"
+                [id]="'option-' + j"
+                [attr.aria-label]="'Respuesta ' + letters[j]"
+                [(ngModel)]="option.text"
+              />
+              <label
+                class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1 py-2 text-[0.9375rem] font-semibold sm:px-1.5"
+                [class]="option.correct ? 'text-ok' : 'text-ink-soft'"
+              >
+                <input
+                  type="radio"
+                  class="size-5 cursor-pointer accent-[var(--color-ok)]"
+                  [name]="'correct-' + page()"
+                  [checked]="option.correct"
+                  [attr.aria-label]="'Marcar ' + letters[j] + ' como correcta'"
+                  (change)="setCorrect(j)"
+                />
+                <span class="hidden sm:inline" aria-hidden="true">Correcta</span>
+              </label>
+              <button
+                appActionButton="remove"
+                class="size-9"
+                [attr.aria-label]="'Quitar respuesta ' + letters[j]"
+                [title]="
+                  current().options.length <= minOptions
+                    ? 'Mínimo ' + minOptions + ' respuestas'
+                    : 'Quitar respuesta'
+                "
+                [disabled]="current().options.length <= minOptions"
+                (click)="removeOption(j)"
+              ></button>
+            </div>
+          }
+        </div>
+        <div class="mt-3 flex items-center justify-between gap-3">
           @if (current().options.length < maxOptions) {
-            <button appActionButton="add" class="h-8 px-3 text-sm" (click)="addOption()">
+            <button appActionButton="add" class="h-9 px-3.5" (click)="addOption()">
               Respuesta
             </button>
           } @else {
-            <span class="text-sm text-gray-500">Máximo {{ maxOptions }} respuestas</span>
+            <span class="text-[0.9375rem] text-ink-soft">Máximo {{ maxOptions }} respuestas</span>
           }
-          <span class="text-sm text-gray-500">
+          <span class="text-[0.9375rem] text-ink-soft">
             {{ current().options.length }} de {{ maxOptions }} respuestas
           </span>
         </div>
-      </div>
 
-      @if (detailsError()) {
-        <p class="mt-6 text-right text-sm font-medium text-red-600" role="alert">
-          Completa el título para guardar.
-        </p>
-      } @else if (incompleteQuestion(); as number) {
-        <p class="mt-6 text-right text-sm font-medium text-red-600" role="alert">
-          Completa la pregunta {{ number }}: escribe la pregunta y todas sus respuestas (o quita las
-          que sobran).
-        </p>
-      }
-      <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
-        <a [routerLink]="urls.teacher.dashboard" class="btn btn-gray btn-sm mr-auto">Cancelar</a>
-        @if (page() > 1) {
-          <button
-            type="button"
-            class="btn btn-outline btn-sm"
-            [disabled]="mediaBusy()"
-            (click)="previous()"
-          >
-            Anterior
-          </button>
+        @if (detailsError()) {
+          <p class="notice-bad mt-6" role="alert">Completa el título para guardar.</p>
+        } @else if (incompleteQuestion(); as number) {
+          <p class="notice-bad mt-6" role="alert">
+            Completa la pregunta {{ number }}: escribe la pregunta y todas sus respuestas (o quita
+            las que sobran).
+          </p>
         }
-        @if (page() < total()) {
-          <button
-            type="button"
-            class="btn btn-outline btn-sm"
-            [disabled]="mediaBusy()"
-            (click)="next()"
-          >
-            Siguiente
+        <div class="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-rule pt-5">
+          <a [routerLink]="urls.teacher.dashboard" class="btn btn-quiet mr-auto">Cancelar</a>
+          @if (page() > 1) {
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="mediaBusy()"
+              (click)="previous()"
+            >
+              Anterior
+            </button>
+          }
+          @if (page() < total()) {
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="mediaBusy()"
+              (click)="next()"
+            >
+              Siguiente
+            </button>
+          } @else if (total() < maxQuestions) {
+            <button
+              appActionButton="add"
+              class="h-11 px-4"
+              [disabled]="mediaBusy()"
+              (click)="addQuestion()"
+            >
+              Agregar pregunta
+            </button>
+          }
+          <button type="button" class="btn btn-primary" [disabled]="mediaBusy()" (click)="save()">
+            Guardar
           </button>
-        } @else if (total() < maxQuestions) {
-          <button
-            appActionButton="add"
-            class="h-10 px-4 text-sm"
-            [disabled]="mediaBusy()"
-            (click)="addQuestion()"
-          >
-            Agregar pregunta
-          </button>
-        }
-        <button
-          type="button"
-          class="btn btn-orange btn-sm"
-          [disabled]="mediaBusy()"
-          (click)="save()"
-        >
-          Guardar
-        </button>
+        </div>
       </div>
     </div>
   </div>
@@ -248,19 +252,20 @@
   [open]="coverDialogOpen()"
   (closed)="!coverBusy() && !saving() && coverDialogOpen.set(false)"
 >
-  <p class="mb-4 text-gray-600">
+  <p class="mb-4 text-ink-soft">
     Elige una imagen que represente tu historia en "Mis historias".
-    <strong class="font-semibold">Es opcional:</strong> si no eliges una, usaremos una por defecto.
+    <strong class="font-bold text-ink">Es opcional:</strong> si no eliges una, usaremos una por
+    defecto.
   </p>
   <app-image-slot [media]="cover()" [(busy)]="coverBusy" (mediaChange)="setCover($event)" />
   @if (!cover()) {
-    <div class="mt-3 flex items-center gap-3 rounded-xl bg-gray-50 p-3 text-sm text-gray-500">
+    <div class="mt-3 flex items-center gap-3 rounded-xl bg-desk p-3 text-[0.9375rem] text-ink-soft">
       <img [src]="defaultCover" alt="" class="aspect-video w-24 rounded-lg object-cover" />
       Imagen por defecto
     </div>
   }
   @if (saveError(); as messages) {
-    <div class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700" role="alert">
+    <div class="notice-bad mt-4" role="alert">
       @for (message of messages; track message) {
         <p>{{ message }}</p>
       }
@@ -269,7 +274,7 @@
   <button
     dialog-actions
     type="button"
-    class="btn btn-outline btn-sm"
+    class="btn btn-secondary"
     [disabled]="coverBusy() || saving()"
     (click)="coverDialogOpen.set(false)"
   >
@@ -278,7 +283,7 @@
   <button
     dialog-actions
     type="button"
-    class="btn btn-orange btn-sm"
+    class="btn btn-primary"
     [disabled]="coverBusy() || saving()"
     (click)="confirmSave()"
   >
@@ -296,21 +301,21 @@
   (closed)="goTo(urls.teacher.stories)"
 >
   @if (savedStory(); as story) {
-    <p class="text-gray-600">
-      <strong>{{ story.title }}</strong> está lista. Al iniciarla se genera un código de
-      {{ codeLength }} números para que tus estudiantes se unan, y eliges cuánto tiempo estará
-      disponible.
+    <p class="text-ink-soft">
+      <strong class="text-ink">{{ story.title }}</strong> está lista. Al iniciarla se genera un
+      código de {{ codeLength }} números para que tus estudiantes se unan, y eliges cuánto tiempo
+      estará disponible.
     </p>
   }
   <button
     dialog-actions
     type="button"
-    class="btn btn-outline btn-sm"
+    class="btn btn-secondary"
     (click)="goTo(urls.teacher.stories)"
   >
     Ir a Mis historias
   </button>
-  <button dialog-actions type="button" class="btn btn-orange btn-sm" (click)="startNow()">
+  <button dialog-actions type="button" class="btn btn-primary" (click)="startNow()">
     Iniciar ahora
   </button>
 </app-dialog>
