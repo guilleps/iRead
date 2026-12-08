@@ -10,6 +10,7 @@ import {
   StorySummary,
   WaitingRoom,
 } from '../../../shared/models/story.model';
+import { saveFile } from '../../../shared/utils/save-file';
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -90,4 +91,30 @@ export class StoriesStore {
   results(id: number): Promise<StoryResults> {
     return firstValueFrom(this.api.results(id));
   }
+
+  /** Descarga los resultados en Excel con el nombre de la historia y la fecha de hoy. */
+  async exportResults(story: { id: number; title: string }): Promise<void> {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const file = await firstValueFrom(this.api.exportResults(story.id, timeZone));
+    saveFile(file, resultsFileName(story.title));
+  }
+
+  /** Borra los resultados anteriores para que la próxima sesión empiece sin estudiantes. */
+  async clearResults(id: number): Promise<void> {
+    await firstValueFrom(this.api.clearResults(id));
+    this.list.update((list) =>
+      list.map((story) => (story.id === id ? { ...story, studentCount: 0 } : story)),
+    );
+  }
+}
+
+/** Ej.: "Resultados - El zorro y las uvas - 2026-12-08.xlsx" (sin caracteres que el sistema rechace). */
+export function resultsFileName(title: string, today = new Date()): string {
+  const safeTitle = title
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const date = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  return `Resultados - ${safeTitle} - ${date}.xlsx`;
 }

@@ -17,7 +17,7 @@ import { ConfirmService } from '../../../../shared/components/confirm-dialog/con
 import { Dialog } from '../../../../shared/components/dialog/dialog';
 import { Page } from '../../../../shared/components/page/page';
 import { ShareStory } from '../../../../shared/components/share-story/share-story';
-import { Story, WaitingStudent } from '../../../../shared/models/story.model';
+import { Story, StoryResults, WaitingStudent } from '../../../../shared/models/story.model';
 import { formatAccessCode } from '../../../../shared/utils/access-code';
 import { createPolling } from '../../../../shared/utils/polling';
 import { StoriesStore } from '../../data/stories.store';
@@ -58,6 +58,16 @@ export class SessionStart implements OnInit {
   protected readonly sharing = signal(false);
   protected readonly waiting = signal<WaitingStudent[]>([]);
 
+  /**
+   * Resultados de la sesión anterior: cada sesión es de una clase, así que antes de empezar
+   * otra el docente los descarga si quiere y los borra.
+   */
+  protected readonly previous = signal<StoryResults | null>(null);
+  protected readonly exporting = signal(false);
+  protected readonly exported = signal(false);
+  protected readonly clearing = signal(false);
+  protected readonly previousError = signal<string | null>(null);
+
   protected readonly code = computed(() => {
     const code = this.current().accessCode;
     return code && this.current().status !== 'closed' ? formatAccessCode(code) : null;
@@ -71,16 +81,46 @@ export class SessionStart implements OnInit {
     intervalMs: WAITING_ROOM_REFRESH_MS,
   });
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
     const { status } = this.current();
     if (status === 'open') return;
-    // Cada sesión tiene su propio código; si ya hay una preparada se conserva
-    // (los estudiantes que esperan ya lo tienen).
-    if (status === 'waiting') {
-      this.waitingRoom.start();
-    } else {
-      this.prepare();
+    if (status !== 'not-started' && (await this.hasPreviousResults())) return;
+    this.setUp();
+  }
+
+  /** Descarga el Excel de la sesión anterior; el aviso sigue abierto para continuar. */
+  protected async exportPrevious(): Promise<void> {
+    this.exporting.set(true);
+    this.previousError.set(null);
+    try {
+      await this.stories.exportResults(this.current());
+      this.exported.set(true);
+    } catch (error) {
+      this.previousError.set(errorMessage(error, 'No se pudo descargar el Excel.'));
+    } finally {
+      this.exporting.set(false);
     }
+  }
+
+  /** Borra los resultados anteriores y prepara la sesión nueva. */
+  protected async discardPrevious(): Promise<void> {
+    this.clearing.set(true);
+    this.previousError.set(null);
+    try {
+      await this.stories.clearResults(this.current().id);
+      this.previous.set(null);
+      this.setUp();
+    } catch (error) {
+      this.previousError.set(errorMessage(error, 'No se pudieron borrar los resultados.'));
+    } finally {
+      this.clearing.set(false);
+    }
+  }
+
+  /** Sin decidir qué hacer con los resultados anteriores no se inicia: vuelve al listado. */
+  protected leave(): void {
+    if (this.clearing()) return;
+    this.router.navigateByUrl(URLS.teacher.stories);
   }
 
   /** Genera otro código. Quienes esperaban con el anterior tienen que volver a entrar. */
@@ -127,6 +167,36 @@ export class SessionStart implements OnInit {
       this.waitingRoom.start();
     } catch (error) {
       this.error.set(errorMessage(error, 'No se pudo generar el código de acceso.'));
+    } finally {
+      this.preparing.set(false);
+    }
+  }
+
+  /**
+   * Cada sesión tiene su propio código; si ya hay una preparada se conserva
+   * (los estudiantes que esperan ya lo tienen).
+   */
+  private setUp(): void {
+    if (this.current().status === 'waiting') {
+      this.waitingRoom.start();
+    } else {
+      this.prepare();
+    }
+  }
+
+  /**
+   * Si la historia ya se usó, revisa si quedaron resultados. Si no se puede saber, sigue:
+   * el backend no deja empezar mientras queden resultados y se mostrará su mensaje.
+   */
+  private async hasPreviousResults(): Promise<boolean> {
+    this.preparing.set(true);
+    try {
+      const results = await this.stories.results(this.current().id);
+      if (results.totalStudents === 0) return false;
+      this.previous.set(results);
+      return true;
+    } catch {
+      return false;
     } finally {
       this.preparing.set(false);
     }

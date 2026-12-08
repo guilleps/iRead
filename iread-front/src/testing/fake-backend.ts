@@ -45,6 +45,7 @@ const MINUTE_MS = 60_000;
 /** Como `StudentAttempt.PRESENCE_TIMEOUT`: sin señales de vida, deja de figurar en la sala de espera. */
 const PRESENCE_TIMEOUT_MS = 15_000;
 const STORY_CLOSED = 'Esta historia no está disponible. Pídele a tu docente un nuevo código.';
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export const TEST_PASSWORD = 'secreta123';
 
@@ -305,7 +306,7 @@ export class FakeBackend {
         return [200, this.list(this.auth(req))];
       case req.method === 'POST' && path === '/api/stories':
         return [201, this.create(this.auth(req), body)];
-      case !!(match = m(/^\/api\/stories\/(\d+)(\/[\w-]+)?$/)):
+      case !!(match = m(/^\/api\/stories\/(\d+)((?:\/[\w-]+){0,2})$/)):
         return this.storyAction(req, Number(match![1]), match![2] ?? '');
 
       // Estudiantes
@@ -358,10 +359,14 @@ export class FakeBackend {
       case 'POST /access-code':
         if (story.open)
           fail(409, 'La historia está en curso; termínala antes de cambiar su código');
+        this.requireNoPreviousResults(id);
         this.prepareSession(story, this.nextAccessCode());
         return [200, story];
       case 'POST /start':
-        if (!story.open) this.start(story, req.body as StartStoryRequest);
+        if (!story.open) {
+          this.requireNoPreviousResults(id);
+          this.start(story, req.body as StartStoryRequest);
+        }
         return [200, story];
       case 'POST /close':
         story.active = false;
@@ -371,6 +376,14 @@ export class FakeBackend {
         return [200, this.results(story)];
       case 'GET /results':
         return [200, this.results(story)];
+      case 'GET /results/export':
+        this.results(story);
+        return [200, new Blob(['xlsx'], { type: XLSX_TYPE })];
+      case 'DELETE /results':
+        if (story.open)
+          fail(409, 'La historia está en curso; termínala antes de borrar sus resultados');
+        this.started(id).forEach((a) => this.attempts.splice(this.attempts.indexOf(a), 1));
+        return [204, null];
       case 'GET /waiting-room':
         return [200, this.waitingRoom(story)];
     }
@@ -590,6 +603,16 @@ export class FakeBackend {
       code = String(1_000_000 + Math.floor(Math.random() * 9_000_000));
     } while (this.findStoryByAccessCode(code));
     return code;
+  }
+
+  /** Cada sesión es de una clase: no empieza otra mientras queden resultados de la anterior. */
+  private requireNoPreviousResults(storyId: number): void {
+    if (this.started(storyId).length > 0) {
+      fail(
+        409,
+        'La historia tiene resultados de una sesión anterior: expórtalos si los necesitas y bórralos antes de iniciar otra sesión',
+      );
+    }
   }
 
   private prepareSession(story: StoryResponse, accessCode: string): void {

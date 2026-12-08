@@ -1028,6 +1028,100 @@ describe('Rutas de la app', () => {
     });
   });
 
+  describe('resultados de la sesión anterior', () => {
+    /** Historia ya usada con una clase: Luis la respondió y la sesión terminó. */
+    const usedStory = async () => {
+      signIn();
+      const story = backend.seedStory({ title: 'El zorro', accessCode: '5550101', started: true });
+      const session = TestBed.inject(StudentSession);
+      await joinAsStudent('555 0101', 'Luis');
+      const [q1] = (await session.startAttempt()).story.questions;
+      await session.saveAnswer({
+        questionId: q1.id,
+        optionId: q1.options[0].id,
+        consultedWords: [],
+      });
+      await session.finishAttempt();
+      backend.expire(story);
+      return story;
+    };
+    /** Las descargas del navegador: el nombre de cada archivo que se guardó. */
+    const captureDownloads = () => {
+      const names: string[] = [];
+      URL.createObjectURL = vi.fn(() => 'blob:resultados');
+      URL.revokeObjectURL = vi.fn();
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        names.push(this.download);
+      });
+      return names;
+    };
+    const dialog = () => root().querySelector('[role="dialog"]');
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('los resultados se descargan en Excel con el nombre de la historia', async () => {
+      const story = await usedStory();
+      const downloads = captureDownloads();
+      await harness.navigateByUrl(URLS.teacher.sessionResults(story.id));
+      await settle();
+      expect(root().textContent).toContain('Si vuelves a iniciar esta historia');
+
+      buttonByText('Descargar Excel')!.click();
+      await settle();
+      expect(backend.requests).toContain(`GET /api/stories/${story.id}/results/export`);
+      expect(downloads).toEqual([
+        expect.stringMatching(/^Resultados - El zorro - \d{4}-\d{2}-\d{2}\.xlsx$/),
+      ]);
+    });
+
+    it('al volver a iniciarla avisa antes de generar el código; Cancelar no borra nada', async () => {
+      const story = await usedStory();
+      await harness.navigateByUrl(URLS.teacher.session(story.id));
+      await settle();
+
+      expect(dialog()?.textContent).toContain('Esta historia ya tiene resultados');
+      expect(dialog()?.textContent).toContain('1 estudiante la respondió');
+      expect(backend.requests).not.toContain(`POST /api/stories/${story.id}/access-code`);
+
+      buttonByText('Cancelar')!.click();
+      await settle();
+      expect(url()).toBe(URLS.teacher.stories);
+      expect(backend.requests).not.toContain(`DELETE /api/stories/${story.id}/results`);
+    });
+
+    it('se pueden descargar desde el aviso y luego borrar para empezar con otra clase', async () => {
+      const story = await usedStory();
+      const downloads = captureDownloads();
+      await harness.navigateByUrl(URLS.teacher.session(story.id));
+      await settle();
+
+      buttonByText('Descargar Excel')!.click();
+      await settle();
+      expect(downloads.length).toBe(1);
+      expect(dialog()?.textContent).toContain('Excel descargado');
+
+      buttonByText('Borrar e iniciar')!.click();
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(backend.requests).toContain(`DELETE /api/stories/${story.id}/results`);
+      expect(backend.requests).toContain(`POST /api/stories/${story.id}/access-code`);
+      const code = backend.findStory(story.id)!.accessCode!;
+      expect(code).not.toBe('5550101');
+      expect(root().textContent).toContain(`${code.slice(0, 3)} ${code.slice(3)}`);
+      expect((await TestBed.inject(StoriesStore).results(story.id)).totalStudents).toBe(0);
+    });
+
+    it('el backend no deja empezar otra sesión mientras queden resultados', async () => {
+      const story = await usedStory();
+      const stories = TestBed.inject(StoriesStore);
+      await expect(stories.prepareSession(story.id)).rejects.toMatchObject({ status: 409 });
+      await stories.clearResults(story.id);
+      await expect(stories.prepareSession(story.id)).resolves.toMatchObject({ status: 'waiting' });
+    });
+  });
+
   describe('términos y condiciones', () => {
     it('la página muestra el índice y las secciones fundamentales', async () => {
       await harness.navigateByUrl(URLS.terms);
