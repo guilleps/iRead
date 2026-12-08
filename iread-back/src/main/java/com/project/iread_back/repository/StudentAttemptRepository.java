@@ -66,6 +66,14 @@ public interface StudentAttemptRepository extends JpaRepository<StudentAttempt, 
     @Query("delete from StudentAttempt a where a.story.id = :storyId and a.startedAt is null")
     int deleteWaiting(@Param("storyId") Long storyId);
 
+    /**
+     * Borra los resultados de las sesiones anteriores (sus respuestas y palabras consultadas se
+     * borran en cascada en la base). No toca a quienes esperan en la sala de la sesión actual.
+     */
+    @Modifying
+    @Query("delete from StudentAttempt a where a.story.id = :storyId and a.startedAt is not null")
+    int deleteStarted(@Param("storyId") Long storyId);
+
     /** Borra a quienes dejaron la sala de espera sin llegar a empezar (no tienen respuestas). */
     @Modifying
     @Query("delete from StudentAttempt a where a.startedAt is null and a.lastSeenAt < :before")
