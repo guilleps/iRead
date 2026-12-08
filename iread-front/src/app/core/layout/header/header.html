@@ -1,7 +1,17 @@
-<nav class="bg-white shadow-sm">
-  <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 py-3">
-    <a [routerLink]="urls.home" class="flex items-center hover:opacity-95">
-      <img src="assets/logos/logo-iread-color.webp" alt="iRead" class="w-40" />
+<nav aria-label="Principal" [class]="kid() ? 'bg-transparent' : 'border-b border-rule bg-paper'">
+  <div class="mx-auto flex min-h-18 max-w-6xl flex-wrap items-center gap-x-8 px-4 py-2 sm:px-6">
+    <!-- Sobre un campo de color el logo va en una etiqueta de papel: sus letras son de esos colores -->
+    <a
+      [routerLink]="urls.home"
+      class="flex items-center"
+      [class]="
+        kid()
+          ? 'mt-2 rounded-2xl bg-paper px-3 py-1.5 shadow-[0_4px_0_rgb(20_40_80/0.12)]'
+          : '-ml-1 rounded-lg p-1'
+      "
+      aria-label="iRead, inicio"
+    >
+      <img src="assets/logos/logo-iread-color.webp" alt="" class="w-28 sm:w-32" />
     </a>
 
     <!-- Avatar + toggle móvil: siempre visibles; en escritorio el avatar va al final -->
@@ -12,23 +22,20 @@
       @if (hasMenu()) {
         <button
           type="button"
-          class="cursor-pointer rounded-lg p-2 hover:bg-black/5 lg:hidden"
+          class="icon-btn lg:hidden"
           aria-label="Abrir menú"
           [attr.aria-expanded]="menuOpen()"
           (click)="menuOpen.update((open) => !open)"
         >
           <svg
-            class="size-7"
+            class="size-6"
             fill="none"
             viewBox="0 0 24 24"
-            stroke-width="1.5"
+            stroke-width="2"
             stroke="currentColor"
+            aria-hidden="true"
           >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"
-            />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>
       }
@@ -36,7 +43,7 @@
 
     @if (hasMenu()) {
       <ul
-        class="w-full flex-col gap-2 pt-3 lg:ml-auto lg:flex lg:w-auto lg:flex-row lg:items-center lg:gap-6 lg:pt-0"
+        class="w-full flex-col gap-1 pb-3 lg:flex lg:w-auto lg:flex-1 lg:flex-row lg:items-center lg:gap-2 lg:pb-0"
         [class.hidden]="!menuOpen()"
         [class.flex]="menuOpen()"
       >
@@ -44,32 +51,43 @@
           <li>
             <a
               [routerLink]="item.link"
-              class="block rounded-xl px-3.5 py-2.5 text-[22px] transition hover:bg-black/5"
-              [class.font-medium]="!isActive(item)"
-              [class.font-extrabold]="isActive(item)"
+              class="relative block rounded-lg px-3 py-2.5 text-lg transition-colors lg:py-2"
+              [class]="
+                isActive(item)
+                  ? 'font-bold text-brand-blue'
+                  : kid()
+                    ? 'font-medium text-ink hover:text-brand-blue'
+                    : 'font-medium text-ink-soft hover:text-brand-blue'
+              "
               [attr.aria-current]="isActive(item) ? 'page' : null"
               (click)="menuOpen.set(false)"
             >
               {{ item.label }}
+              <!-- Subrayado de pestaña activa -->
+              @if (isActive(item)) {
+                <span
+                  class="absolute bottom-0 left-3 h-[3px] w-6 rounded-full bg-brand-blue lg:-bottom-1 lg:w-[calc(100%-1.5rem)]"
+                  aria-hidden="true"
+                ></span>
+              }
             </a>
           </li>
         }
 
-        @if (hint()) {
-          <li class="hidden lg:block">
-            <span class="text-sm opacity-75">{{ hint() }}</span>
-          </li>
-        }
-
-        @if (cta(); as cta) {
-          <li>
-            <a
-              [routerLink]="cta.link"
-              class="inline-flex items-center justify-center rounded-xl bg-black px-4 py-2.5 font-bold text-white transition hover:-translate-y-px hover:opacity-90"
-              (click)="menuOpen.set(false)"
-            >
-              {{ cta.label }}
-            </a>
+        @if (hint() || cta()) {
+          <li class="flex items-center gap-3 pt-2 lg:ml-auto lg:pt-0">
+            @if (hint()) {
+              <span class="hidden text-[0.9375rem] text-ink-soft lg:inline">{{ hint() }}</span>
+            }
+            @if (cta(); as cta) {
+              <a
+                [routerLink]="cta.link"
+                class="btn btn-secondary btn-sm"
+                (click)="menuOpen.set(false)"
+              >
+                {{ cta.label }}
+              </a>
+            }
           </li>
         }
       </ul>

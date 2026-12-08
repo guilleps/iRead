@@ -14,19 +14,20 @@ export default [
       {
         path: PATHS.student.access,
         title: 'Soy estudiante',
-        data: withHeader({ links: PUBLIC_LINKS }),
+        data: withHeader({ links: PUBLIC_LINKS, kid: true }),
         loadComponent: () => import('./access/student-access').then((m) => m.StudentAccess),
       },
       {
         // Enlace directo compartido por el docente (código ya incluido)
         path: `${PATHS.student.join}/:${PATHS.student.code}`,
         title: 'Únete a la historia',
-        data: withHeader({ links: PUBLIC_LINKS }),
+        data: withHeader({ links: PUBLIC_LINKS, kid: true }),
         loadComponent: () => import('./access/student-access').then((m) => m.StudentAccess),
       },
       {
         // Sin header de navegación (solo logo)
         path: '',
+        data: withHeader({ kid: true }),
         children: [
           {
             // Con código + nombre: espera a que el docente la inicie

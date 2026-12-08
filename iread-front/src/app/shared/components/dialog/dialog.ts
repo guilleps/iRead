@@ -12,19 +12,21 @@ let nextId = 0;
   template: `
     @if (open()) {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4"
         (click)="closed.emit()"
       >
         <div
           role="dialog"
           aria-modal="true"
           [attr.aria-labelledby]="titleId"
-          class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+          class="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-paper p-6 shadow-[0_24px_60px_rgb(20_40_80/0.28)] sm:p-7"
           (click)="$event.stopPropagation()"
         >
-          <h2 [id]="titleId" class="mb-3 text-2xl font-bold">{{ title() }}</h2>
+          <h2 [id]="titleId" class="mb-3 text-2xl leading-tight font-bold text-ink">
+            {{ title() }}
+          </h2>
           <ng-content />
-          <div class="mt-6 flex justify-end gap-3">
+          <div class="mt-7 flex flex-wrap justify-end gap-2">
             <ng-content select="[dialog-actions]" />
           </div>
         </div>

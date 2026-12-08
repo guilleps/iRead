@@ -125,13 +125,13 @@ describe('Rutas de la app', () => {
     const activeLink = () => header().querySelector('a[aria-current="page"]')?.textContent?.trim();
 
     await harness.navigateByUrl(URLS.teacher.dashboard);
-    expect(header().textContent).toContain('Mis Historias');
+    expect(header().textContent).toContain('Mis historias');
     expect(header().querySelector('app-account-menu')).not.toBeNull();
     expect(activeLink()).toBe('Crea');
 
     // Crear historia: misma navegación + avatar, y "Crea" sigue activo
     await harness.navigateByUrl(URLS.teacher.newStory);
-    expect(header().textContent).toContain('Mis Historias');
+    expect(header().textContent).toContain('Mis historias');
     expect(header().querySelector('app-account-menu')).not.toBeNull();
     expect(activeLink()).toBe('Crea');
   });
@@ -167,7 +167,7 @@ describe('Rutas de la app', () => {
     expect(root().textContent).toContain('Disponible hasta');
     expect(root().textContent).toContain('0 estudiantes ingresaron');
 
-    (root().querySelector('button.btn-orange') as HTMLButtonElement).click();
+    buttonByText('Terminar y ver resultados')!.click();
     await settle();
     expect(url()).toBe(URLS.teacher.sessionLoading(story.id));
     expect(backend.findStory(story.id)!.open).toBe(false);
@@ -196,7 +196,7 @@ describe('Rutas de la app', () => {
     expect(text).toContain('Luis');
     expect(text).toContain('10/20');
     expect(text).toContain('1 de 2 correctas');
-    expect(text).toContain('Palabra: bosque, Consultas: 2');
+    expect(text).toContain('bosque, 2 veces');
   });
 
   it('una historia inexistente redirige al listado', async () => {
@@ -217,7 +217,7 @@ describe('Rutas de la app', () => {
     await harness.navigateByUrl(URLS.student.waitingRoom);
     await settle();
     expect(url()).toBe(URLS.student.waitingRoom);
-    expect(root().textContent).toContain('Esperando a que el docente inicie la historia');
+    expect(root().textContent).toContain('Espera a que tu docente empiece la historia');
     // Sin participación todavía, la historia no se puede abrir directamente
     await harness.navigateByUrl(URLS.student.quiz);
     expect(url()).toBe(URLS.student.waitingRoom);
@@ -475,7 +475,7 @@ describe('Rutas de la app', () => {
   describe('aviso de avance sin guardar al crear una historia', () => {
     const typeTitle = (value: string) => {
       const input = root().querySelector(
-        'input[placeholder="Ingresa un título creativo"]',
+        'input[placeholder="Ej.: Risitos de Oro en el bosque"]',
       ) as HTMLInputElement;
       input.value = value;
       input.dispatchEvent(new Event('input'));
@@ -511,7 +511,7 @@ describe('Rutas de la app', () => {
       signIn();
       await harness.navigateByUrl(URLS.teacher.newStoryWith('images'));
       expect(root().textContent).toContain('Crea tu historia');
-      expect(root().textContent).toContain('Pregunta 1:');
+      expect(root().textContent).toMatch(/Pregunta 1 de \d/);
 
       // Guardar sin datos: no sale y marca los campos
       buttonByText('Guardar')!.click();
@@ -770,7 +770,9 @@ describe('Rutas de la app', () => {
     const optionInputs = () => root().querySelectorAll('input[id^="option-"]');
     const addAnswer = () => buttonByText('Respuesta');
     const removeAnswer = (n: number) =>
-      root().querySelector(`button[aria-label="Quitar respuesta R${n}"]`) as HTMLButtonElement;
+      root().querySelector(
+        `button[aria-label="Quitar respuesta ${'ABCDEFGHIJ'[n - 1]}"]`,
+      ) as HTMLButtonElement;
 
     it('permite entre 2 y 10 respuestas por pregunta', async () => {
       signIn();
@@ -798,7 +800,7 @@ describe('Rutas de la app', () => {
       const radios = () =>
         [...root().querySelectorAll('input[type="radio"][name^="correct-"]')] as HTMLInputElement[];
 
-      radios()[2].click(); // R3 correcta
+      radios()[2].click(); // C correcta
       await harness.fixture.whenStable();
       removeAnswer(3).click();
       await harness.fixture.whenStable();
@@ -873,7 +875,7 @@ describe('Rutas de la app', () => {
 
       await harness.navigateByUrl(URLS.teacher.editStory(story.id));
       await settle();
-      type('input[placeholder="Ingresa un título creativo"]', 'Historia editada');
+      type('input[placeholder="Ej.: Risitos de Oro en el bosque"]', 'Historia editada');
       buttonByText('Guardar')!.click();
       await harness.fixture.whenStable();
       buttonByText('Guardar historia')!.click(); // ya tiene portada
@@ -908,7 +910,7 @@ describe('Rutas de la app', () => {
       const uploaded = backend.media.at(-1)!;
       expect(root().querySelector('app-image-slot img')?.getAttribute('src')).toBe(uploaded.url);
 
-      type('input[placeholder="Ingresa un título creativo"]', 'Con imagen');
+      type('input[placeholder="Ej.: Risitos de Oro en el bosque"]', 'Con imagen');
       await fillQuestions(2);
       buttonByText('Guardar')!.click();
       await harness.fixture.whenStable();
@@ -1023,6 +1025,100 @@ describe('Rutas de la app', () => {
 
     it('todas incorrectas: ¡Para la próxima!', async () => {
       expect(await play(3, 0)).toBe('¡Para la próxima, Ana!');
+    });
+  });
+
+  describe('resultados de la sesión anterior', () => {
+    /** Historia ya usada con una clase: Luis la respondió y la sesión terminó. */
+    const usedStory = async () => {
+      signIn();
+      const story = backend.seedStory({ title: 'El zorro', accessCode: '5550101', started: true });
+      const session = TestBed.inject(StudentSession);
+      await joinAsStudent('555 0101', 'Luis');
+      const [q1] = (await session.startAttempt()).story.questions;
+      await session.saveAnswer({
+        questionId: q1.id,
+        optionId: q1.options[0].id,
+        consultedWords: [],
+      });
+      await session.finishAttempt();
+      backend.expire(story);
+      return story;
+    };
+    /** Las descargas del navegador: el nombre de cada archivo que se guardó. */
+    const captureDownloads = () => {
+      const names: string[] = [];
+      URL.createObjectURL = vi.fn(() => 'blob:resultados');
+      URL.revokeObjectURL = vi.fn();
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        names.push(this.download);
+      });
+      return names;
+    };
+    const dialog = () => root().querySelector('[role="dialog"]');
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('los resultados se descargan en Excel con el nombre de la historia', async () => {
+      const story = await usedStory();
+      const downloads = captureDownloads();
+      await harness.navigateByUrl(URLS.teacher.sessionResults(story.id));
+      await settle();
+      expect(root().textContent).toContain('Si vuelves a iniciar esta historia');
+
+      buttonByText('Descargar Excel')!.click();
+      await settle();
+      expect(backend.requests).toContain(`GET /api/stories/${story.id}/results/export`);
+      expect(downloads).toEqual([
+        expect.stringMatching(/^Resultados - El zorro - \d{4}-\d{2}-\d{2}\.xlsx$/),
+      ]);
+    });
+
+    it('al volver a iniciarla avisa antes de generar el código; Cancelar no borra nada', async () => {
+      const story = await usedStory();
+      await harness.navigateByUrl(URLS.teacher.session(story.id));
+      await settle();
+
+      expect(dialog()?.textContent).toContain('Esta historia ya tiene resultados');
+      expect(dialog()?.textContent).toContain('1 estudiante la respondió');
+      expect(backend.requests).not.toContain(`POST /api/stories/${story.id}/access-code`);
+
+      buttonByText('Cancelar')!.click();
+      await settle();
+      expect(url()).toBe(URLS.teacher.stories);
+      expect(backend.requests).not.toContain(`DELETE /api/stories/${story.id}/results`);
+    });
+
+    it('se pueden descargar desde el aviso y luego borrar para empezar con otra clase', async () => {
+      const story = await usedStory();
+      const downloads = captureDownloads();
+      await harness.navigateByUrl(URLS.teacher.session(story.id));
+      await settle();
+
+      buttonByText('Descargar Excel')!.click();
+      await settle();
+      expect(downloads.length).toBe(1);
+      expect(dialog()?.textContent).toContain('Excel descargado');
+
+      buttonByText('Borrar e iniciar')!.click();
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(backend.requests).toContain(`DELETE /api/stories/${story.id}/results`);
+      expect(backend.requests).toContain(`POST /api/stories/${story.id}/access-code`);
+      const code = backend.findStory(story.id)!.accessCode!;
+      expect(code).not.toBe('5550101');
+      expect(root().textContent).toContain(`${code.slice(0, 3)} ${code.slice(3)}`);
+      expect((await TestBed.inject(StoriesStore).results(story.id)).totalStudents).toBe(0);
+    });
+
+    it('el backend no deja empezar otra sesión mientras queden resultados', async () => {
+      const story = await usedStory();
+      const stories = TestBed.inject(StoriesStore);
+      await expect(stories.prepareSession(story.id)).rejects.toMatchObject({ status: 409 });
+      await stories.clearResults(story.id);
+      await expect(stories.prepareSession(story.id)).resolves.toMatchObject({ status: 'waiting' });
     });
   });
 

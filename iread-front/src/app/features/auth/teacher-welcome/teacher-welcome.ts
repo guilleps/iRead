@@ -9,39 +9,19 @@ import { CardPage } from '../../../shared/components/card-page/card-page';
   imports: [RouterLink, CardPage],
   host: { class: 'flex flex-1 flex-col' },
   template: `
-    <app-card-page heading="¡Hola Docente!">
-      <p class="text-xl leading-relaxed text-gray-600 md:text-2xl">
-        Estás a punto de revolucionar la manera de <br class="hidden sm:block" />
-        evaluar el hábito lector en tus estudiantes.
+    <app-card-page heading="Hola, docente">
+      <p class="text-lg leading-relaxed text-ink-soft">
+        Crea historias para tu clase, compártelas con un código y revisa cuánto comprendió cada
+        estudiante.
       </p>
 
-      <!-- Registro -->
-      <p class="mt-10 mb-4 text-lg font-semibold text-gray-800 md:text-xl">
-        ¿Aún no tienes una cuenta?
-      </p>
-      <a [routerLink]="urls.auth.register" class="group btn btn-black btn-block gap-2">
-        Regístrate
-        <svg
-          class="size-5 transition-transform group-hover:translate-x-1"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke-width="2.5"
-          stroke="currentColor"
-          aria-hidden="true"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M13.5 4.5 21 12l-7.5 7.5M21 12H3"
-          />
-        </svg>
+      <a [routerLink]="urls.auth.register" class="btn btn-primary btn-lg btn-block mt-8">
+        Crear mi cuenta
       </a>
-
-      <!-- Separador -->
-      <div class="divider-text my-8">o si ya tienes una</div>
-
-      <!-- Inicio de sesión -->
-      <a [routerLink]="urls.auth.login" class="btn btn-outline w-full"> Iniciar Sesión </a>
+      <div class="divider-text my-7">¿Ya tienes una cuenta?</div>
+      <a [routerLink]="urls.auth.login" class="btn btn-secondary btn-lg btn-block"
+        >Iniciar sesión</a
+      >
     </app-card-page>
   `,
 })

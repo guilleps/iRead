@@ -1,23 +1,24 @@
 import { Component, DestroyRef, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { URLS } from '../../../../core/routing/app-paths';
+import { IreadLoader } from '../../../../shared/components/iread-loader/iread-loader';
 import { Page } from '../../../../shared/components/page/page';
 import { Story } from '../../../../shared/models/story.model';
 
 /** Pantalla de carga previa a los resultados (antes body-pre-fin). */
 @Component({
   selector: 'app-session-loading',
-  imports: [Page],
+  imports: [Page, IreadLoader],
   host: { class: 'flex flex-1 flex-col' },
   template: `
     <app-page centered>
-      <h1 class="page-title mb-16">Cargando todos los resultados...</h1>
-      <div
-        class="size-40 animate-spin rounded-full border-[0.8em] border-brand-blue border-r-transparent md:size-60"
-        role="status"
-      >
-        <span class="sr-only">Cargando...</span>
-      </div>
+      <app-iread-loader class="w-72" label="Cargando los resultados" />
+      <h1 class="mt-2 text-[2rem] leading-tight font-extrabold text-brand-blue" role="status">
+        Reuniendo los resultados…
+      </h1>
+      <p class="mt-2 text-lg text-ink-soft">
+        En unos segundos verás cómo le fue a cada estudiante.
+      </p>
     </app-page>
   `,
 })

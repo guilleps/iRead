@@ -23,6 +23,8 @@ export class Header {
   readonly hint = input<string>();
   readonly cta = input<NavLink>();
   readonly showAccount = input(false);
+  /** Sin fondo propio: flota sobre el campo de color de las pantallas del estudiante. */
+  readonly kid = input(false);
 
   private readonly account = inject(TeacherAccount);
   protected readonly accountVisible = computed(

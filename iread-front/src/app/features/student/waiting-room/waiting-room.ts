@@ -3,7 +3,6 @@ import { Router, RouterLink } from '@angular/router';
 import { errorMessage, hasStatus } from '../../../core/api/api-error';
 import { URLS } from '../../../core/routing/app-paths';
 import { IreadLoader } from '../../../shared/components/iread-loader/iread-loader';
-import { Page } from '../../../shared/components/page/page';
 import { createPolling } from '../../../shared/utils/polling';
 import { StudentSession } from '../student-session';
 
@@ -20,31 +19,58 @@ export const HEARTBEAT_MS = 5000;
  */
 @Component({
   selector: 'app-waiting-room',
-  imports: [Page, IreadLoader, RouterLink],
+  imports: [IreadLoader, RouterLink],
   host: { class: 'flex flex-1 flex-col' },
   template: `
-    <app-page [backLink]="urls.student.access" centered>
-      <h1 class="page-title mb-4">Has ingresado a la historia</h1>
-      <p class="mb-10 text-xl">
-        <strong>{{ session.name() }}</strong>, el docente ya puede verte en la sala de espera.
-      </p>
+    <section
+      class="flex flex-1 flex-col items-center justify-center bg-brand-yellow px-4 pt-28 pb-16 text-center sm:pt-32"
+    >
       @if (closedMessage(); as message) {
-        <p class="mb-8 text-2xl font-bold text-red-600" role="alert">{{ message }}</p>
-        <a [routerLink]="urls.student.access" class="btn btn-orange">Ingresar otro código</a>
+        <div class="kid-card w-full max-w-lg px-6 py-10 sm:px-10">
+          <h1 class="text-[2rem] leading-tight font-extrabold text-brand-blue">
+            Esta historia ya no está abierta
+          </h1>
+          <p class="mt-4 text-xl text-bad" role="alert">{{ message }}</p>
+          <a [routerLink]="urls.student.access" class="btn-play mt-8 w-full sm:w-auto">
+            Escribir otro código
+          </a>
+        </div>
       } @else {
-        <app-iread-loader label="Esperando, cargando la historia" />
-        <p class="mt-10 text-2xl font-bold md:text-3xl" role="status">
-          {{
-            starting()
-              ? 'Preparando tu historia...'
-              : 'Esperando a que el docente inicie la historia...'
-          }}
-        </p>
-        @if (notice(); as message) {
-          <p class="mt-4 text-base text-gray-500">{{ message }}</p>
-        }
+        <!-- Gafete: el nombre con el que el docente lo ve en la sala -->
+        <div class="kid-card relative w-full max-w-lg px-6 pt-12 pb-9 sm:px-10">
+          <span
+            class="absolute top-4 left-1/2 h-2.5 w-14 -translate-x-1/2 rounded-full bg-desk shadow-[inset_0_1px_2px_rgb(20_40_80/0.25)]"
+            aria-hidden="true"
+          ></span>
+          <p class="font-display text-xl text-ink-soft">Hola,</p>
+          <h1 class="mt-1 text-[2.5rem] leading-[1.05] font-extrabold break-words text-brand-blue">
+            {{ session.name() }}
+          </h1>
+          @if (session.access(); as access) {
+            <p class="mt-3 text-lg text-ink-soft">«{{ access.title }}»</p>
+          }
+
+          <app-iread-loader class="mx-auto mt-6 w-64" label="Esperando que empiece la historia" />
+
+          <p class="font-display text-[1.625rem] leading-tight font-bold text-ink" role="status">
+            {{
+              starting() ? 'Preparando tu historia…' : 'Espera a que tu docente empiece la historia'
+            }}
+          </p>
+          <p class="mt-2 text-lg text-ink-soft">Ya estás en la sala: el docente ya puede verte.</p>
+          @if (notice(); as message) {
+            <p class="mt-4 rounded-xl bg-desk px-4 py-2 text-base text-ink-soft">{{ message }}</p>
+          }
+        </div>
+
+        <a
+          [routerLink]="urls.student.access"
+          class="mt-8 rounded-lg px-3 py-2 font-display text-lg font-semibold text-ink underline-offset-4 hover:underline"
+        >
+          Salir de la sala
+        </a>
       }
-    </app-page>
+    </section>
   `,
 })
 export class WaitingRoom implements OnInit {

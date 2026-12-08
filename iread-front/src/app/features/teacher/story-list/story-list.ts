@@ -5,11 +5,13 @@ import { errorMessage } from '../../../core/api/api-error';
 import { URLS } from '../../../core/routing/app-paths';
 import { ConfirmService } from '../../../shared/components/confirm-dialog/confirm.service';
 import { Dialog } from '../../../shared/components/dialog/dialog';
+import { Page } from '../../../shared/components/page/page';
 import { ShareableStory, ShareStory } from '../../../shared/components/share-story/share-story';
 import { DEFAULT_COVER, StorySummary } from '../../../shared/models/story.model';
 import { formatAccessCode } from '../../../shared/utils/access-code';
 import { createPolling } from '../../../shared/utils/polling';
 import { StoriesStore } from '../data/stories.store';
+import { STORY_STATUS } from '../data/story-status';
 
 type SortMode = 'recent' | 'alpha';
 
@@ -19,13 +21,14 @@ export const STORY_LIST_REFRESH_MS = 5000;
 /** Listado "Mis historias creadas" (antes body-historial). */
 @Component({
   selector: 'app-story-list',
-  imports: [DatePipe, RouterLink, Dialog, ShareStory],
+  imports: [DatePipe, RouterLink, Dialog, Page, ShareStory],
   templateUrl: './story-list.html',
   host: { class: 'flex flex-1 flex-col' },
 })
 export class StoryList implements OnInit {
   protected readonly urls = URLS;
   protected readonly defaultCover = DEFAULT_COVER;
+  protected readonly status = STORY_STATUS;
 
   protected readonly store = inject(StoriesStore);
   private readonly confirm = inject(ConfirmService);

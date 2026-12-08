@@ -16,17 +16,17 @@ import { URLS } from '../../../routing/app-paths';
   template: `
     <button
       type="button"
-      class="flex cursor-pointer items-center gap-3 rounded-full py-1 pr-3 pl-1 transition hover:bg-black/5"
+      class="flex cursor-pointer items-center gap-2.5 rounded-full py-1 pr-3 pl-1 transition-colors hover:bg-desk"
       aria-haspopup="menu"
       [attr.aria-expanded]="open()"
       (click)="open.update((v) => !v)"
     >
       <app-avatar [name]="account.fullName()" [photo]="account.profile()?.photoUrl ?? null" />
-      <span class="hidden max-w-48 truncate text-lg font-semibold sm:block">
+      <span class="hidden max-w-48 truncate pt-0.5 text-base font-semibold sm:block">
         {{ account.fullName() }}
       </span>
       <svg
-        class="size-4 text-gray-500 transition-transform"
+        class="size-4 text-ink-soft transition-transform"
         [class.rotate-180]="open()"
         fill="none"
         viewBox="0 0 24 24"
@@ -41,16 +41,16 @@ import { URLS } from '../../../routing/app-paths';
     @if (open()) {
       <div
         role="menu"
-        class="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl bg-white py-2 shadow-xl ring-1 ring-black/5"
+        class="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl border border-rule bg-paper py-1.5 shadow-[0_14px_32px_rgb(20_40_80/0.14)]"
       >
-        <div class="border-b border-gray-100 px-4 pt-1 pb-3">
-          <p class="truncate font-semibold">{{ account.fullName() }}</p>
-          <p class="truncate text-sm text-gray-500">{{ account.profile()?.email }}</p>
+        <div class="border-b border-rule px-4 pt-2 pb-3">
+          <p class="truncate font-display font-semibold">{{ account.fullName() }}</p>
+          <p class="truncate text-[0.9375rem] text-ink-soft">{{ account.profile()?.email }}</p>
         </div>
         <a
           role="menuitem"
           [routerLink]="urls.teacher.profile"
-          class="block px-4 py-2.5 transition hover:bg-gray-50"
+          class="block px-4 py-2.5 font-display font-medium transition-colors hover:bg-desk"
           (click)="open.set(false)"
         >
           Mi perfil
@@ -58,7 +58,7 @@ import { URLS } from '../../../routing/app-paths';
         <button
           type="button"
           role="menuitem"
-          class="block w-full cursor-pointer px-4 py-2.5 text-left text-red-600 transition hover:bg-red-50"
+          class="block w-full cursor-pointer px-4 py-2.5 text-left font-medium text-bad transition-colors hover:bg-bad-soft"
           (click)="signOut()"
         >
           Cerrar sesión

@@ -27,6 +27,7 @@ import com.project.iread_back.repository.StudentAttemptRepository;
 import com.project.iread_back.repository.projection.StoryAttemptCounts;
 import com.project.iread_back.service.AccessCodeGenerator;
 import com.project.iread_back.service.MediaService;
+import com.project.iread_back.service.ResultsSpreadsheet;
 import com.project.iread_back.service.StoryService;
 import com.project.iread_back.service.TeacherService;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -59,6 +61,7 @@ public class StoryServiceImpl implements StoryService {
     private final AccessCodeGenerator accessCodeGenerator;
     private final StoryMapper storyMapper;
     private final AttemptMapper attemptMapper;
+    private final ResultsSpreadsheet resultsSpreadsheet;
     private final Clock clock;
 
     @Override
@@ -136,6 +139,7 @@ public class StoryServiceImpl implements StoryService {
         if (story.isOpen(now)) {
             throw new BusinessRuleException("La historia está en curso; termínala antes de cambiar su código");
         }
+        requireNoPreviousResults(story);
         attemptRepository.deleteWaiting(storyId);
         story.prepareSession(accessCodeGenerator.next());
         storyRepository.saveAndFlush(story);
@@ -150,6 +154,7 @@ public class StoryServiceImpl implements StoryService {
         if (story.isOpen(now)) {
             return storyMapper.toResponse(story, now);
         }
+        requireNoPreviousResults(story);
         Instant closesAt = closesAt(request, now);
         if (!story.isWaitingToStart()) {
             // Cada sesión tiene su propio código: el de una sesión anterior ya no sirve.
@@ -184,6 +189,33 @@ public class StoryServiceImpl implements StoryService {
     @Transactional
     public StoryResultsResponse results(Long teacherId, Long storyId) {
         return buildResults(findOwned(teacherId, storyId));
+    }
+
+    @Override
+    @Transactional
+    public byte[] exportResults(Long teacherId, Long storyId, ZoneId zone) {
+        return resultsSpreadsheet.write(buildResults(findOwned(teacherId, storyId)), zone, now());
+    }
+
+    @Override
+    @Transactional
+    public void clearResults(Long teacherId, Long storyId) {
+        Story story = findOwned(teacherId, storyId);
+        if (story.isOpen(now())) {
+            throw new BusinessRuleException("La historia está en curso; termínala antes de borrar sus resultados");
+        }
+        attemptRepository.deleteStarted(storyId);
+    }
+
+    /**
+     * Cada sesión es de una clase: sus resultados no se mezclan con los de la anterior.
+     * El docente decide si los exporta y luego los borra explícitamente.
+     */
+    private void requireNoPreviousResults(Story story) {
+        if (attemptRepository.hasStarted(story.getId())) {
+            throw new BusinessRuleException("La historia tiene resultados de una sesión anterior: "
+                    + "expórtalos si los necesitas y bórralos antes de iniciar otra sesión");
+        }
     }
 
     private Story findOwned(Long teacherId, Long storyId) {

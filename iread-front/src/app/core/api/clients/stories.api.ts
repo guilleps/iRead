@@ -90,4 +90,17 @@ export class StoriesApi {
       .get<StoryResultsResponse>(`${this.url}/${id}/results`)
       .pipe(map(toStoryResults));
   }
+
+  /** Los resultados en Excel (.xlsx), con las fechas en la zona horaria indicada. */
+  exportResults(id: number, timeZone: string): Observable<Blob> {
+    return this.http.get(`${this.url}/${id}/results/export`, {
+      params: { timeZone },
+      responseType: 'blob',
+    });
+  }
+
+  /** Borra los resultados de las sesiones anteriores (si está en curso, 409). */
+  clearResults(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}/results`);
+  }
 }

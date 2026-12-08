@@ -1,6 +1,10 @@
 package com.project.iread_back.flow;
 
 import com.jayway.jsonpath.JsonPath;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -192,6 +197,45 @@ class StoryFlowIntegrationTest {
                 .andExpect(jsonPath("$[0].waitingCount").value(0))
                 .andExpect(jsonPath("$[0].coverUrl").isNotEmpty());
 
+        // Los resultados se descargan en Excel, con las fechas en la zona del docente
+        String export = "/api/stories/" + storyId + "/results/export";
+        byte[] xlsx = mvc.perform(get(export).header(TEACHER, teacherId).param("timeZone", "America/Lima"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", startsWith("application/vnd.openxmlformats")))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (Workbook book = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            Sheet sheet = book.getSheet("Resultados");
+            assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isEqualTo("El zorro y la luna");
+            Row ana = sheet.getRow(sheet.getLastRowNum());
+            assertThat(ana.getCell(1).getStringCellValue()).isEqualTo("Ana Torres");
+            assertThat(ana.getCell(2).getNumericCellValue()).isEqualTo(10.0);
+            assertThat(ana.getCell(5).getStringCellValue()).isEqualTo("Se le acabó el tiempo");
+            assertThat(ana.getCell(6).getStringCellValue()).isEqualTo("madriguera (2)");
+        }
+        mvc.perform(get(export).header(TEACHER, teacherId).param("timeZone", "Marte/Olimpo"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(export).header(TEACHER, otherTeacherId))
+                .andExpect(status().isNotFound());
+
+        // Con respuestas registradas ya no se puede editar el contenido
+        mvc.perform(put("/api/stories/" + storyId).header(TEACHER, teacherId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(storyBody(coverId)))
+                .andExpect(status().isConflict());
+
+        // Otra sesión es de otra clase: no empieza mientras queden los resultados de la anterior
+        mvc.perform(post("/api/stories/" + storyId + "/access-code").header(TEACHER, teacherId))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/stories/" + storyId + "/start").header(TEACHER, teacherId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"durationMinutes\":30}"))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/api/stories/" + storyId + "/results").header(TEACHER, otherTeacherId))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/stories/" + storyId + "/results").header(TEACHER, teacherId))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/stories/" + storyId + "/results").header(TEACHER, teacherId))
+                .andExpect(jsonPath("$.totalStudents").value(0));
+
         // Una sesión nueva tiene otro código; el anterior deja de existir
         String closesAt = Instant.now().plus(Duration.ofDays(2)).toString();
         String reopened = json(mvc.perform(post("/api/stories/" + storyId + "/start").header(TEACHER, teacherId)
@@ -205,12 +249,6 @@ class StoryFlowIntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/stories/" + storyId + "/close").header(TEACHER, teacherId))
                 .andExpect(status().isOk());
-
-        // Con respuestas registradas ya no se puede editar el contenido
-        mvc.perform(put("/api/stories/" + storyId).header(TEACHER, teacherId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(storyBody(coverId)))
-                .andExpect(status().isConflict());
 
         // La portada está en uso
         mvc.perform(delete("/api/media/" + coverId).header(TEACHER, teacherId))
@@ -279,6 +317,9 @@ class StoryFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"durationMinutes\":10}"))
                 .andExpect(jsonPath("$.accessCode").value(second));
         mvc.perform(post("/api/stories/" + storyId + "/access-code").header(TEACHER, teacherId))
+                .andExpect(status().isConflict());
+        // Tampoco se pueden borrar sus resultados
+        mvc.perform(delete("/api/stories/" + storyId + "/results").header(TEACHER, teacherId))
                 .andExpect(status().isConflict());
     }
 

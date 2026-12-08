@@ -6,7 +6,7 @@ import { Component, computed, input } from '@angular/core';
   host: { class: 'inline-block shrink-0' },
   template: `
     <span
-      class="grid place-items-center overflow-hidden rounded-full bg-brand-blue font-bold text-white ring-2 ring-white"
+      class="grid place-items-center overflow-hidden rounded-full bg-brand-blue pt-[0.1em] font-display font-bold text-white ring-2 ring-paper"
       [class]="size() === 'lg' ? 'size-28 text-4xl' : 'size-10 text-sm'"
     >
       @if (photo(); as src) {
